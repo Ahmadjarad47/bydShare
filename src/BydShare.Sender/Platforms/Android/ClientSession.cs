@@ -1,22 +1,25 @@
 using System.Net.Sockets;
+using BydShare.Core;
 using BydShare.Protocol;
 
 namespace BydShare.Sender.Cast;
 
-/// <summary>One receiver connection: handshake, encoder/audio lifetime, input and ping handling.</summary>
+/// <summary>One receiver connection: handshake, video/audio lifetime, input, app launching, ping handling.</summary>
 internal sealed class ClientSession
 {
     private const int SendBufferBytes = 256 * 1024;
 
     private readonly Func<ScreenSize> _phoneScreen;
     private readonly IInputInjector _input;
-    private readonly Func<bool> _audioEnabled;
+    private readonly IRemoteControl _remote;
+    private readonly ScreenChangeWatcher _screenWatcher;
 
-    public ClientSession(Func<ScreenSize> phoneScreen, IInputInjector input, Func<bool> audioEnabled)
+    public ClientSession(Func<ScreenSize> phoneScreen, IInputInjector input, IRemoteControl remote, ScreenChangeWatcher screenWatcher)
     {
         _phoneScreen = phoneScreen;
         _input = input;
-        _audioEnabled = audioEnabled;
+        _remote = remote;
+        _screenWatcher = screenWatcher;
     }
 
     /// <summary>Reads the receiver's Hello (before any screen-capture consent is needed).</summary>
@@ -49,54 +52,93 @@ internal sealed class ClientSession
     {
         BydLog.D($"Hello: {hello.ScreenWidth}x{hello.ScreenHeight}@{hello.DensityDpi} codecs=[{string.Join(",", hello.SupportedCodecs)}] audio={hello.WantsAudio}");
 
-        var phone = _phoneScreen();
         var mime = VideoSizing.ChooseCodec(hello.SupportedCodecs, EncoderCatalog.CanEncode);
         var info = EncoderCatalog.Find(mime) ?? throw new InvalidOperationException($"No encoder for {mime}");
-        var (width, height) = VideoSizing.Compute(
-            phone.Width, phone.Height, hello.ScreenWidth, hello.ScreenHeight,
-            (w, h) => EncoderCatalog.IsSizeSupported(info, mime, w, h));
-
-        // Config first, so the receiver can prepare its decoder before the first frame arrives.
-        await writer.WriteAsync(PacketType.Config, new ConfigPayload(mime, width, height, 0).Serialize(), ct).ConfigureAwait(false);
+        var phone = _phoneScreen();
 
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        VideoEncoder? encoder = null;
-        FrameSender? sender = null;
+        using var reconfigureLock = new SemaphoreSlim(1, 1);
+        VideoPipeline? pipeline = null;
         AudioStreamer? audio = null;
+        Action? onScreenChanged = null;
         try
         {
-            VideoEncoder? enc = null;
-            sender = new FrameSender(writer, () => enc?.RequestKeyFrame());
-            enc = encoder = new VideoEncoder(new EncoderOptions(mime, width, height), sender.Enqueue);
-            encoder.Start();
-            projection.Display.Attach(width, height, phone.DensityDpi, encoder.InputSurface);
+            pipeline = new VideoPipeline(writer, projection, mime, info, phone.DensityDpi, AppSettings.Quality);
+            var (width, height) = EncodeSizeFor(phone, hello, info, mime);
+            await pipeline.StartAsync(width, height, phone.Rotation, sessionCts.Token).ConfigureAwait(false);
+            await SendAppListAsync(writer, sessionCts.Token).ConfigureAwait(false);
 
-            if (hello.WantsAudio && _audioEnabled())
+            if (hello.WantsAudio && AppSettings.AudioEnabled)
                 audio = AudioStreamer.TryStart(projection.Projection, writer, sessionCts.Token);
 
-            CastStatus.Set(CastState.Streaming,
-                $"جارٍ البث {width}x{height} ({(mime == Codecs.Hevc ? "HEVC" : "H.264")}){(audio != null ? " + صوت" : "")}");
+            PublishStreaming(pipeline, audio != null);
 
-            var sendTask = Task.Run(() => sender.RunAsync(sessionCts.Token), CancellationToken.None);
-            var readTask = Task.Run(() => ReadLoopAsync(reader, writer, encoder, sessionCts.Token), CancellationToken.None);
+            var activePipeline = pipeline;
+            onScreenChanged = () => _ = Task.Run(() => ReconfigureAsync(activePipeline, hello, info, mime, reconfigureLock, audio != null, sessionCts.Token));
+            _screenWatcher.Changed += onScreenChanged;
+
+            var sendTask = Task.Run(() => activePipeline.Sender.RunAsync(sessionCts.Token), CancellationToken.None);
+            var readTask = Task.Run(() => ReadLoopAsync(reader, writer, activePipeline, sessionCts.Token), CancellationToken.None);
+            var adaptTask = Task.Run(() => activePipeline.AdaptBitrateAsync(sessionCts.Token), CancellationToken.None);
 
             await Task.WhenAny(sendTask, readTask).ConfigureAwait(false);
             sessionCts.Cancel();
             await SwallowAsync(sendTask).ConfigureAwait(false);
             await SwallowAsync(readTask).ConfigureAwait(false);
+            await SwallowAsync(adaptTask).ConfigureAwait(false);
         }
         finally
         {
+            if (onScreenChanged != null) _screenWatcher.Changed -= onScreenChanged;
             sessionCts.Cancel();
-            projection.Display.Detach();
+            await reconfigureLock.WaitAsync().ConfigureAwait(false); // let an in-flight reconfigure finish
             audio?.Dispose();
-            encoder?.Dispose();
-            sender?.Dispose();
-            BydLog.D($"Session ended (dropped frames: {sender?.DroppedFrames ?? 0})");
+            BydLog.D($"Session ended (dropped frames: {pipeline?.Sender.DroppedFrames ?? 0})");
+            pipeline?.Dispose();
         }
     }
 
-    private async Task ReadLoopAsync(PacketReader reader, PacketWriter writer, VideoEncoder encoder, CancellationToken ct)
+    private (int Width, int Height) EncodeSizeFor(ScreenSize phone, HelloPayload hello, Android.Media.MediaCodecInfo info, string mime) =>
+        VideoSizing.Compute(phone.Width, phone.Height, hello.ScreenWidth, hello.ScreenHeight,
+            (w, h) => EncoderCatalog.IsSizeSupported(info, mime, w, h));
+
+    /// <summary>Phone rotated or resized: re-plan the encode size and restart the encoder if it changed.</summary>
+    private async Task ReconfigureAsync(VideoPipeline pipeline, HelloPayload hello, Android.Media.MediaCodecInfo info,
+        string mime, SemaphoreSlim gate, bool hasAudio, CancellationToken ct)
+    {
+        if (!await gate.WaitAsync(0, CancellationToken.None).ConfigureAwait(false)) return;
+        try
+        {
+            if (ct.IsCancellationRequested) return;
+            var phone = _phoneScreen();
+            var (w, h) = EncodeSizeFor(phone, hello, info, mime);
+            if (pipeline.Matches(w, h, phone.Rotation)) return;
+
+            await pipeline.RestartAsync(w, h, phone.Rotation, ct).ConfigureAwait(false);
+            PublishStreaming(pipeline, hasAudio);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            BydLog.E("Reconfigure failed", ex);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static void PublishStreaming(VideoPipeline p, bool audio) =>
+        CastStatus.Set(CastState.Streaming,
+            $"جارٍ البث {p.Width}x{p.Height} ({(p.Mime == Codecs.Hevc ? "HEVC" : "H.264")}){(audio ? " + صوت" : "")}");
+
+    private async Task SendAppListAsync(PacketWriter writer, CancellationToken ct)
+    {
+        var installed = _remote.InstalledPackages(AppCatalog.AllPackages);
+        await writer.WriteAsync(PacketType.AppList, new AppListPayload(installed).Serialize(), ct).ConfigureAwait(false);
+    }
+
+    private async Task ReadLoopAsync(PacketReader reader, PacketWriter writer, VideoPipeline pipeline, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -106,7 +148,7 @@ internal sealed class ClientSession
             switch (packet.Type)
             {
                 case PacketType.RequestKeyframe:
-                    encoder.RequestKeyFrame();
+                    pipeline.RequestKeyFrame();
                     break;
                 case PacketType.Ping:
                     await writer.WriteAsync(PacketType.Pong, PacketFlags.None, packet.PtsUs,
@@ -116,7 +158,13 @@ internal sealed class ClientSession
                     _input.OnTouch(TouchPayload.Parse(packet.Payload));
                     break;
                 case PacketType.Key:
-                    _input.OnKey(KeyPayload.Parse(packet.Payload));
+                    HandleKey(KeyPayload.Parse(packet.Payload));
+                    break;
+                case PacketType.Text:
+                    _input.OnText(TextPayload.Parse(packet.Payload));
+                    break;
+                case PacketType.LaunchApp:
+                    _remote.LaunchApp(LaunchAppPayload.Parse(packet.Payload).Package);
                     break;
                 case PacketType.Bye:
                     return;
@@ -124,6 +172,16 @@ internal sealed class ClientSession
                     BydLog.W($"Ignoring packet {packet.Type}");
                     break;
             }
+        }
+    }
+
+    private void HandleKey(KeyPayload key)
+    {
+        switch (key.Key)
+        {
+            case KeyCode.VolumeUp: _remote.AdjustVolume(true); break;
+            case KeyCode.VolumeDown: _remote.AdjustVolume(false); break;
+            default: _input.OnKey(key); break;
         }
     }
 

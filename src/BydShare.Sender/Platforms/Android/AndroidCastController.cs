@@ -39,4 +39,38 @@ public sealed class AndroidCastController : ICastController
         get => AppSettings.ListenOnLaunch;
         set => AppSettings.ListenOnLaunch = value;
     }
+
+    public BydShare.Core.QualityPreset Quality
+    {
+        get => AppSettings.Quality;
+        set => AppSettings.Quality = value;
+    }
+
+    public bool ForceLandscape
+    {
+        get => AppSettings.ForceLandscape;
+        set => AppSettings.ForceLandscape = value;
+    }
+
+    public bool KeepAwake
+    {
+        get => AppSettings.KeepAwake;
+        set => AppSettings.KeepAwake = value;
+    }
+
+    public int AutoStopMinutes
+    {
+        get => AppSettings.AutoStopMinutes;
+        set => AppSettings.AutoStopMinutes = value;
+    }
+
+    public bool CanDrawOverlays => CastOverlay.CanShow(Android.App.Application.Context);
+
+    public void OpenOverlaySettings()
+    {
+        var context = Android.App.Application.Context;
+        var intent = new Intent(Settings.ActionManageOverlayPermission, Android.Net.Uri.Parse("package:" + context.PackageName))
+            .AddFlags(ActivityFlags.NewTask);
+        context.StartActivity(intent);
+    }
 }

@@ -18,6 +18,12 @@ internal sealed class StreamServer
     private readonly int _port;
     private CancellationTokenSource? _sessionCts;
 
+    /// <summary>A receiver finished its Hello (it is connected, even if still waiting for consent).</summary>
+    public event Action? SessionStarted;
+
+    /// <summary>The receiver left (or the session was aborted).</summary>
+    public event Action? SessionEnded;
+
     public StreamServer(ClientSession session, ProjectionGate gate, Action onConsentNeeded, int port = ProtocolConstants.DefaultPort)
     {
         _session = session;
@@ -71,6 +77,7 @@ internal sealed class StreamServer
         {
             var (reader, writer, hello) = await ClientSession.HandshakeAsync(client, sessionCts.Token).ConfigureAwait(false);
             using var _ = writer;
+            SessionStarted?.Invoke();
 
             var projection = _gate.Current;
             if (projection == null)
@@ -85,6 +92,7 @@ internal sealed class StreamServer
         finally
         {
             Interlocked.CompareExchange(ref _sessionCts, null, sessionCts);
+            SessionEnded?.Invoke();
         }
     }
 

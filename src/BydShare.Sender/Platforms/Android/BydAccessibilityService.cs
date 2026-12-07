@@ -8,8 +8,8 @@ using BydShare.Protocol;
 namespace BydShare.Sender.Cast;
 
 /// <summary>
-/// Executes remote touch/keys on the phone. The service itself only hosts the injector; it does not
-/// read screen content (events are ignored).
+/// Executes remote touch/keys/text on the phone. The service reads no screen content except the focused
+/// input field when text is typed on the car screen.
 /// </summary>
 [Service(Name = "com.bydshare.sender.BydAccessibilityService", Label = "BydShare", Exported = true,
     Permission = "android.permission.BIND_ACCESSIBILITY_SERVICE")]
@@ -17,11 +17,14 @@ namespace BydShare.Sender.Cast;
 [MetaData("android.accessibilityservice", Resource = "@xml/accessibility_service_config")]
 public class BydAccessibilityService : AccessibilityService
 {
+    public static BydAccessibilityService? Instance { get; private set; }
+
     public static AccessibilityInputInjector? Injector { get; private set; }
 
     protected override void OnServiceConnected()
     {
         base.OnServiceConnected();
+        Instance = this;
         Injector = new AccessibilityInputInjector(this);
         BydLog.D("Accessibility service connected");
     }
@@ -29,6 +32,7 @@ public class BydAccessibilityService : AccessibilityService
     public override bool OnUnbind(Intent? intent)
     {
         Injector = null;
+        Instance = null;
         return base.OnUnbind(intent);
     }
 
@@ -42,4 +46,5 @@ internal sealed class AccessibilityInjectorProxy : IInputInjector
 {
     public void OnTouch(TouchPayload touch) => BydAccessibilityService.Injector?.OnTouch(touch);
     public void OnKey(KeyPayload key) => BydAccessibilityService.Injector?.OnKey(key);
+    public void OnText(TextPayload text) => BydAccessibilityService.Injector?.OnText(text);
 }

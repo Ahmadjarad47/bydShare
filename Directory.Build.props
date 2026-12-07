@@ -6,4 +6,5 @@
     <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And Exists('C:\Android\Sdk')">C:\Android\Sdk</AndroidSdkDirectory>
     <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot')">C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot</JavaSdkDirectory>
   </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)signing.props" Condition="Exists('$(MSBuildThisFileDirectory)signing.props')" />
 </Project>

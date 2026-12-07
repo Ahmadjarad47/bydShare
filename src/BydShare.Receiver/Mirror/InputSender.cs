@@ -20,6 +20,10 @@ internal sealed class InputSender : IDisposable
 
     public void SendKey(KeyPayload key) => _queue.Writer.TryWrite((PacketType.Key, key.Serialize()));
 
+    public void SendText(TextPayload text) => _queue.Writer.TryWrite((PacketType.Text, text.Serialize()));
+
+    public void SendLaunchApp(LaunchAppPayload app) => _queue.Writer.TryWrite((PacketType.LaunchApp, app.Serialize()));
+
     private async Task RunAsync(PacketWriter writer, CancellationToken ct)
     {
         try

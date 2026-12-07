@@ -9,7 +9,8 @@ namespace BydShare.Receiver.Mirror;
 
 public enum ConnectionState { Idle, Connecting, Streaming, Reconnecting }
 
-public readonly record struct MirrorStats(int RttMs, double Fps, int Width, int Height, string Codec, int AudioBufferMs);
+public readonly record struct MirrorStats(
+    int RttMs, double Fps, int BitrateKbps, long DroppedFrames, int Width, int Height, string Codec, int AudioBufferMs);
 
 /// <summary>
 /// Connects to the phone, receives video/audio and renders them; sends touch and key input. Reconnects forever
@@ -36,10 +37,16 @@ public sealed class MirrorClient : IDisposable
     private long _lastKeyFrameRequestTicks;
     private int _rttMs = -1;
     private TaskCompletionSource _wake = NewWake();
+    private StatsCalculator _stats = new();
+    private long _bytesReceived;
+    private long _droppedFrames;
 
     public event Action<ConnectionState, string>? StateChanged;
     public event Action<int, int>? VideoSizeChanged;
     public event Action<MirrorStats>? StatsUpdated;
+
+    /// <summary>The phone reported which known apps are installed (for the quick-launch dock).</summary>
+    public event Action<IReadOnlyList<ResolvedApp>>? AppsAvailable;
 
     public MirrorClient(ISurfaceHost surfaceHost, Func<ScreenInfo> screen)
     {
@@ -55,6 +62,10 @@ public sealed class MirrorClient : IDisposable
     public void SendTouch(TouchPayload touch) => _input?.SendTouch(touch);
 
     public void SendKey(KeyCode key) => _input?.SendKey(new KeyPayload(key));
+
+    public void SendText(string text) => _input?.SendText(new TextPayload(text));
+
+    public void SendLaunchApp(string package) => _input?.SendLaunchApp(new LaunchAppPayload(package));
 
     public async Task RunAsync(ITargetProvider provider, CancellationToken ct)
     {
@@ -142,6 +153,9 @@ public sealed class MirrorClient : IDisposable
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pingTask = Task.Run(() => PingLoopAsync(writer, sessionCts.Token), CancellationToken.None);
         _input = new InputSender(writer, sessionCts.Token);
+        _stats = new StatsCalculator();
+        Interlocked.Exchange(ref _bytesReceived, 0);
+        Interlocked.Exchange(ref _droppedFrames, 0);
         bool streamed = false;
         try
         {
@@ -185,6 +199,9 @@ public sealed class MirrorClient : IDisposable
                 return true;
             case PacketType.Video:
                 OnVideo(packet);
+                return true;
+            case PacketType.AppList:
+                AppsAvailable?.Invoke(AppCatalog.Resolve(AppListPayload.Parse(packet.Payload).Packages));
                 return true;
             case PacketType.Audio:
                 OnAudio(packet);
@@ -235,13 +252,18 @@ public sealed class MirrorClient : IDisposable
             lock (_gate) _csd = packet.Payload.ToArray(); // once per stream, not a hot path
         }
 
+        Interlocked.Add(ref _bytesReceived, packet.Length);
         bool dropped;
         lock (_gate)
         {
             if (_decoder == null) return; // no surface yet; a key frame is requested when it appears
             dropped = !_decoder.Feed(packet.Buffer, packet.Length, packet.PtsUs, packet.IsCodecConfig, packet.IsKeyFrame);
         }
-        if (dropped && !packet.IsCodecConfig) RequestKeyFrame();
+        if (dropped && !packet.IsCodecConfig)
+        {
+            Interlocked.Increment(ref _droppedFrames);
+            RequestKeyFrame();
+        }
     }
 
     private void OnSurfaceChanged(Surface? surface)
@@ -297,8 +319,6 @@ public sealed class MirrorClient : IDisposable
 
     private async Task PingLoopAsync(PacketWriter writer, CancellationToken ct)
     {
-        long lastFrames = 0;
-        long lastTicks = Stopwatch.GetTimestamp();
         for (int tick = 0; !ct.IsCancellationRequested; tick++)
         {
             await Task.Delay(1000, ct).ConfigureAwait(false);
@@ -314,14 +334,11 @@ public sealed class MirrorClient : IDisposable
                 config = _config;
                 audioMs = _audio?.BufferedMs ?? 0;
             }
-            long nowTicks = Stopwatch.GetTimestamp();
-            double seconds = (nowTicks - lastTicks) / (double)Stopwatch.Frequency;
-            double fps = frames >= lastFrames && seconds > 0 ? (frames - lastFrames) / seconds : 0;
-            lastFrames = frames;
-            lastTicks = nowTicks;
+            var s = _stats.Update(Environment.TickCount64, frames, Interlocked.Read(ref _bytesReceived),
+                Interlocked.Read(ref _droppedFrames), Volatile.Read(ref _rttMs));
 
             StatsUpdated?.Invoke(new MirrorStats(
-                Volatile.Read(ref _rttMs), fps, config?.Width ?? 0, config?.Height ?? 0,
+                s.RttMs, s.Fps, s.BitrateKbps, s.DroppedFrames, config?.Width ?? 0, config?.Height ?? 0,
                 config?.CodecMime == Codecs.Hevc ? "HEVC" : "H.264", audioMs));
         }
     }

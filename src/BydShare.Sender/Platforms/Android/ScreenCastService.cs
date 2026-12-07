@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Media.Projection;
 using Android.OS;
+using BydShare.Core;
 
 namespace BydShare.Sender.Cast;
 
@@ -12,7 +13,8 @@ namespace BydShare.Sender.Cast;
 /// <item>Listening: only the TCP listener + NSD advert run (FGS type connectedDevice), so the car can connect
 /// first and trigger the "tap to start" notification.</item>
 /// <item>Casting: after the user consents, the service is promoted to type mediaProjection (+ connectedDevice),
-/// holds the projection and the single VirtualDisplay. Both stay alive between receiver connections.</item>
+/// holds the projection and the single VirtualDisplay. Both stay alive between receiver connections; if the
+/// receiver stays away longer than the configured time the projection is released again.</item>
 /// </list>
 /// </summary>
 [Service(Exported = false, ForegroundServiceType = ForegroundService.TypeMediaProjection | ForegroundService.TypeConnectedDevice)]
@@ -22,14 +24,21 @@ public class ScreenCastService : Service
     public const string ActionListen = "com.bydshare.sender.LISTEN";
     private const string ChannelId = "bydshare_cast";
     private const int NotificationId = 4201;
+    private static readonly TimeSpan IdleCheckInterval = TimeSpan.FromSeconds(15);
 
     private readonly ProjectionGate _gate = new();
+    private readonly Handler _main = new(Looper.MainLooper!);
     private MediaProjection? _projection;
     private ProjectionCallback? _callback;
     private VirtualDisplayHost? _display;
     private StreamServer? _server;
     private NsdRegistrar? _nsd;
     private ConsentNotifier? _consent;
+    private ScreenChangeWatcher? _screenWatcher;
+    private CastOverlay? _overlay;
+    private CastWakeLock? _wakeLock;
+    private DisconnectWatchdog? _watchdog;
+    private Timer? _idleTimer;
     private CancellationTokenSource? _cts;
     private Task? _serverTask;
 
@@ -93,8 +102,14 @@ public class ScreenCastService : Service
         if (_serverTask != null) return;
 
         _consent = new ConsentNotifier(this);
-        var session = new ClientSession(() => ScreenMetrics.Get(this), new AccessibilityInjectorProxy(), () => AppSettings.AudioEnabled);
+        _screenWatcher = new ScreenChangeWatcher(this);
+        _wakeLock = new CastWakeLock(this);
+        var session = new ClientSession(() => ScreenMetrics.Get(this), new AccessibilityInjectorProxy(),
+            new AndroidRemoteControl(), _screenWatcher);
         _server = new StreamServer(session, _gate, _consent.ShowConsentNeeded);
+        _server.SessionStarted += OnReceiverConnected;
+        _server.SessionEnded += OnReceiverLeft;
+
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         var server = _server;
@@ -115,13 +130,41 @@ public class ScreenCastService : Service
                       ?? throw new InvalidOperationException("GetMediaProjection returned null");
 
         // Callback must be registered before createVirtualDisplay (Android 14+).
-        _callback = new ProjectionCallback(() => new Handler(Looper.MainLooper!).Post(OnProjectionStopped));
-        _projection.RegisterCallback(_callback, new Handler(Looper.MainLooper!));
+        _callback = new ProjectionCallback(() => _main.Post(OnProjectionStopped));
+        _projection.RegisterCallback(_callback, _main);
 
         _display = VirtualDisplayHost.Create(_projection, ScreenMetrics.Get(this));
         _consent?.Cancel();
+
+        _overlay = new CastOverlay(this);
+        _overlay.Show(AppSettings.ForceLandscape, AppSettings.KeepAwake);
+
+        _watchdog = new DisconnectWatchdog(TimeSpan.FromMinutes(AppSettings.AutoStopMinutes));
+        _watchdog.Arm(DateTime.UtcNow);
+        _idleTimer = new Timer(_ => _main.Post(CheckIdle), null, IdleCheckInterval, IdleCheckInterval);
+
         _gate.Set(new ProjectionContext(_projection, _display));
         CastStatus.Set(CastState.WaitingForClient, "بانتظار اتصال شاشة السيارة…");
+    }
+
+    private void OnReceiverConnected()
+    {
+        _watchdog?.ClientConnected();
+        _wakeLock?.Update(streaming: true);
+    }
+
+    private void OnReceiverLeft()
+    {
+        _watchdog?.Arm(DateTime.UtcNow);
+        _wakeLock?.Update(streaming: false);
+    }
+
+    /// <summary>Releases an idle projection (and its overlay / wake lock) but keeps listening.</summary>
+    private void CheckIdle()
+    {
+        if (_watchdog?.IsExpired(DateTime.UtcNow) != true) return;
+        BydLog.D("Receiver away too long: releasing screen capture");
+        OnProjectionStopped();
     }
 
     private void OnProjectionStopped()
@@ -134,6 +177,13 @@ public class ScreenCastService : Service
 
     private void EndProjection()
     {
+        _idleTimer?.Dispose();
+        _idleTimer = null;
+        _watchdog?.Disarm();
+        _wakeLock?.Update(streaming: false);
+        _overlay?.Dispose();
+        _overlay = null;
+
         _gate.Clear();
         _server?.AbortSession();
         _display?.Dispose();
@@ -156,6 +206,10 @@ public class ScreenCastService : Service
         try { _serverTask?.Wait(TimeSpan.FromSeconds(3)); } catch (Exception) { /* cancellation */ }
 
         EndProjection();
+        _wakeLock?.Dispose();
+        _wakeLock = null;
+        _screenWatcher?.Dispose();
+        _screenWatcher = null;
         _nsd?.Dispose();
         _nsd = null;
         _consent?.Cancel();

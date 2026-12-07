@@ -1,6 +1,7 @@
 using Android.Content;
 using Android.Provider;
 using BydShare.Core;
+using DisplayMode = BydShare.Core.DisplayMode;
 using BydShare.Protocol;
 using BydShare.Receiver.Controls;
 using BydShare.Receiver.Mirror;
@@ -9,7 +10,12 @@ namespace BydShare.Receiver;
 
 public partial class MainPage : ContentPage
 {
-    private static readonly TimeSpan BarAutoHide = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan BarAutoHide = TimeSpan.FromSeconds(5);
+
+    private static readonly (string Label, DisplayMode Mode)[] DisplayModes =
+    [
+        ("ملاءمة (Fit)", DisplayMode.Fit), ("ملء مع قص (Fill)", DisplayMode.Fill), ("تمدد (Stretch)", DisplayMode.Stretch),
+    ];
 
     private readonly MirrorClient _client;
     private readonly NetworkWatcher _network;
@@ -18,6 +24,8 @@ public partial class MainPage : ContentPage
     private CancellationTokenSource? _barCts;
     private int _videoWidth = 16;
     private int _videoHeight = 9;
+    private DisplayMode _mode = ReceiverSettings.DisplayMode;
+    private bool _loadingSettings;
 
     private static Context AppContext => Platform.CurrentActivity ?? Android.App.Application.Context;
 
@@ -25,14 +33,19 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
 
+        _loadingSettings = true;
         HostEntry.Text = ReceiverSettings.LastEndpoint?.ToString()
                          ?? GatewayResolver.Resolve(AppContext) ?? "";
         AudioSwitch.IsToggled = ReceiverSettings.AudioEnabled;
+        DisplayModePicker.ItemsSource = DisplayModes.Select(m => m.Label).ToList();
+        DisplayModePicker.SelectedIndex = Array.FindIndex(DisplayModes, m => m.Mode == _mode);
+        _loadingSettings = false;
 
         _client = new MirrorClient(Video, () => ScreenInfo.Get(AppContext));
         _client.StateChanged += (state, message) => MainThread.BeginInvokeOnMainThread(() => OnState(state, message));
         _client.VideoSizeChanged += (w, h) => MainThread.BeginInvokeOnMainThread(() => SetVideoSize(w, h));
         _client.StatsUpdated += s => MainThread.BeginInvokeOnMainThread(() => ShowStats(s));
+        _client.AppsAvailable += apps => MainThread.BeginInvokeOnMainThread(() => BuildDock(apps));
 
         Video.TouchReceived += OnVideoTouch;
         Root.SizeChanged += (_, _) => UpdateVideoLayout();
@@ -76,7 +89,18 @@ public partial class MainPage : ContentPage
 
     private void OnAdvancedClicked(object? sender, EventArgs e) => AdvancedPanel.IsVisible = !AdvancedPanel.IsVisible;
 
-    private void OnAudioToggled(object? sender, ToggledEventArgs e) => ReceiverSettings.AudioEnabled = e.Value;
+    private void OnAudioToggled(object? sender, ToggledEventArgs e)
+    {
+        if (!_loadingSettings) ReceiverSettings.AudioEnabled = e.Value;
+    }
+
+    private void OnDisplayModeChanged(object? sender, EventArgs e)
+    {
+        if (_loadingSettings || DisplayModePicker.SelectedIndex < 0) return;
+        _mode = DisplayModes[DisplayModePicker.SelectedIndex].Mode;
+        ReceiverSettings.DisplayMode = _mode;
+        UpdateVideoLayout();
+    }
 
     private void OnOverlayPermissionClicked(object? sender, EventArgs e)
     {
@@ -104,23 +128,24 @@ public partial class MainPage : ContentPage
         UpdateVideoLayout();
     }
 
-    /// <summary>Letterbox ("Fit"): size the surface to the video's aspect inside the page.</summary>
+    /// <summary>Sizes the surface per display mode (Fit / Fill with crop / Stretch) inside the page.</summary>
     private void UpdateVideoLayout()
     {
-        var fit = Letterbox.Fit(Root.Width, Root.Height, _videoWidth, _videoHeight);
-        if (fit.Width <= 0 || fit.Height <= 0) return;
-        Video.WidthRequest = fit.Width;
-        Video.HeightRequest = fit.Height;
+        var rect = Letterbox.Place(_mode, Root.Width, Root.Height, _videoWidth, _videoHeight);
+        if (rect.Width <= 0 || rect.Height <= 0) return;
+        Video.WidthRequest = rect.Width;
+        Video.HeightRequest = rect.Height;
     }
 
     private void ShowStats(MirrorStats s)
     {
-        DebugLabel.Text = $"RTT {(s.RttMs >= 0 ? s.RttMs + " ms" : "-")} | {s.Fps:0} fps | {s.Width}x{s.Height} {s.Codec} | audio {s.AudioBufferMs} ms";
+        DebugLabel.Text = $"{s.Width}x{s.Height} {s.Codec} | {s.Fps:0} fps | {s.BitrateKbps / 1000.0:0.0} Mbps | " +
+                          $"RTT {(s.RttMs >= 0 ? s.RttMs + " ms" : "-")} | drops {s.DroppedFrames} | audio {s.AudioBufferMs} ms";
     }
 
     private void OnDebugTapped(object? sender, TappedEventArgs e) => DebugLabel.IsVisible = !DebugLabel.IsVisible;
 
-    // ---- touch + navigation bar ----
+    // ---- touch ----
 
     private void OnVideoTouch(RawTouch t)
     {
@@ -129,10 +154,18 @@ public partial class MainPage : ContentPage
             _client.SendTouch(new TouchPayload(TouchAction.Cancel, 0, 0, 0));
             return;
         }
-        bool inside = TouchMapper.TryMap(t.X, t.Y, t.ViewWidth, t.ViewHeight, _videoWidth, _videoHeight, out var x, out var y);
+
+        // Convert the view-relative point to container coordinates so TouchMapper handles every display mode.
+        var rect = Letterbox.Place(_mode, Root.Width, Root.Height, _videoWidth, _videoHeight);
+        double density = rect.Width > 0 ? t.ViewWidth / rect.Width : 1;
+        double cx = t.X + rect.X * density, cy = t.Y + rect.Y * density;
+        bool inside = TouchMapper.TryMap(cx, cy, Root.Width * density, Root.Height * density,
+            _videoWidth, _videoHeight, _mode, out var x, out var y);
         if (!inside && t.Action == TouchAction.Down) return;
         _client.SendTouch(new TouchPayload(t.Action, t.PointerId, x, y));
     }
+
+    // ---- control bar: navigation, volume, keyboard, app dock ----
 
     private void OnEdgeTapped(object? sender, TappedEventArgs e) => ShowBar();
 
@@ -144,6 +177,35 @@ public partial class MainPage : ContentPage
     private void OnBackClicked(object? sender, EventArgs e) => SendKey(KeyCode.Back);
     private void OnHomeClicked(object? sender, EventArgs e) => SendKey(KeyCode.Home);
     private void OnRecentsClicked(object? sender, EventArgs e) => SendKey(KeyCode.Recents);
+    private void OnVolumeUpClicked(object? sender, EventArgs e) => SendKey(KeyCode.VolumeUp);
+    private void OnVolumeDownClicked(object? sender, EventArgs e) => SendKey(KeyCode.VolumeDown);
+
+    private async void OnKeyboardClicked(object? sender, EventArgs e)
+    {
+        _barCts?.Cancel(); // keep the bar while the dialog is open
+        var text = await DisplayPromptAsync("إدخال نص", "يُضاف النص إلى الحقل المفعّل على الجوال", "إرسال", "إلغاء");
+        if (!string.IsNullOrEmpty(text)) _client.SendText(text);
+        ShowBar();
+    }
+
+    private void BuildDock(IReadOnlyList<ResolvedApp> apps)
+    {
+        Dock.Children.Clear();
+        foreach (var app in apps)
+        {
+            var button = new Button { Text = app.Label, CornerRadius = 20, Padding = new Thickness(14, 0) };
+            button.SetDynamicResource(VisualElement.BackgroundColorProperty, "Primary");
+            button.SetDynamicResource(Button.TextColorProperty, "OnPrimary");
+            var package = app.Package;
+            button.Clicked += (_, _) =>
+            {
+                _client.SendLaunchApp(package);
+                ShowBar();
+            };
+            Dock.Children.Add(button);
+        }
+        Dock.IsVisible = apps.Count > 0;
+    }
 
     private void SendKey(KeyCode key)
     {

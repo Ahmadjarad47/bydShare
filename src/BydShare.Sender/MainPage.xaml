@@ -73,6 +73,32 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="الجودة" FontSize="13" TextColor="{StaticResource TextMuted}" />
+                    <Picker x:Name="QualityPicker" TextColor="{StaticResource TextMain}" SelectedIndexChanged="OnQualityChanged" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="إجبار الوضع الأفقي" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
+                        <Switch x:Name="LandscapeSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnLandscapeToggled" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="إبقاء الهاتف مستيقظاً أثناء البث" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
+                        <Switch x:Name="AwakeSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnAwakeToggled" />
+                    </Grid>
+                    <Label Text="إيقاف الالتقاط تلقائياً بعد غياب الشاشة" FontSize="13" TextColor="{StaticResource TextMuted}" />
+                    <Picker x:Name="AutoStopPicker" TextColor="{StaticResource TextMain}" SelectedIndexChanged="OnAutoStopChanged" />
+                    <Label x:Name="OverlayLabel" Text="الوضع الأفقي والبقاء مستيقظاً وفتح التطبيقات من الشاشة تحتاج إذن «الظهور فوق التطبيقات»."
+                           FontSize="12" TextColor="{StaticResource TextMuted}" />
+                    <Button x:Name="OverlayButton"
+                            Text="السماح بالظهور فوق التطبيقات"
+                            HeightRequest="46"
+                            CornerRadius="12"
+                            BackgroundColor="{StaticResource Accent}"
+                            TextColor="{StaticResource TextMain}"
+                            Clicked="OnOverlayClicked" />
+                </VerticalStackLayout>
+            </Border>
+
             <Label Text="١) فعّل هوتسبوت الجوال وصِل شاشة السيارة به.  ٢) افتح تطبيق الشاشة على السيارة (يتصل تلقائياً).  ٣) اضغط الإشعار «اضغط لبدء البث» ووافق على التقاط الشاشة. يمكنك أيضاً استخدام زر BydShare في الإعدادات السريعة."
                    FontSize="13" TextColor="{StaticResource TextMuted}" />
         </VerticalStackLayout>

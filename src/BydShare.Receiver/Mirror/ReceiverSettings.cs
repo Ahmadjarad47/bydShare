@@ -6,6 +6,7 @@ public static class ReceiverSettings
 {
     private const string LastHostKey = "host";
     private const string AudioKey = "audio";
+    private const string DisplayModeKey = "display_mode";
 
     public static Endpoint? LastEndpoint
     {
@@ -17,5 +18,11 @@ public static class ReceiverSettings
     {
         get => Preferences.Default.Get(AudioKey, true);
         set => Preferences.Default.Set(AudioKey, value);
+    }
+
+    public static DisplayMode DisplayMode
+    {
+        get => (DisplayMode)Preferences.Default.Get(DisplayModeKey, (int)DisplayMode.Fit);
+        set => Preferences.Default.Set(DisplayModeKey, (int)value);
     }
 }

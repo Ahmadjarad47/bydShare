@@ -7,3 +7,8 @@ obj/
 *.apk
 *.aab
 TestResults/
+signing.props
+.signing/
+dist/
+*.keystore
+*.jks

@@ -12,6 +12,9 @@ public enum PacketType : byte
     Ping = 8,
     Pong = 9,
     Bye = 10,
+    LaunchApp = 11,
+    AppList = 12,
+    Text = 13,
 }
 
 [Flags]

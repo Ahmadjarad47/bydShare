@@ -32,6 +32,24 @@ internal static class EncoderCatalog
         return video == null || video.AreSizeAndRateSupported(width, height, 60) ? 60 : 30;
     }
 
+    /// <summary>The encoder's supported bitrate range in bits per second, or null if unknown.</summary>
+    public static (int Min, int Max)? BitrateRange(MediaCodecInfo info, string mime)
+    {
+        try
+        {
+            var range = info.GetCapabilitiesForType(mime)?.VideoCapabilities?.BitrateRange;
+            if (range?.Lower == null || range.Upper == null) return null;
+            int lo = Android.Runtime.Extensions.JavaCast<Java.Lang.Integer>(range.Lower)!.IntValue();
+            int hi = Android.Runtime.Extensions.JavaCast<Java.Lang.Integer>(range.Upper)!.IntValue();
+            return (lo, hi);
+        }
+        catch (Exception ex)
+        {
+            BydLog.W($"Bitrate range unavailable: {ex.Message}");
+            return null;
+        }
+    }
+
     public static bool SupportsProfile(MediaCodecInfo info, string mime, int profile)
     {
         var levels = info.GetCapabilitiesForType(mime)?.ProfileLevels;

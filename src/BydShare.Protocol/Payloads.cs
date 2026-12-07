@@ -5,7 +5,7 @@ namespace BydShare.Protocol;
 
 public enum TouchAction : byte { Down = 0, Move = 1, Up = 2, Cancel = 3 }
 
-public enum KeyCode : byte { Back = 1, Home = 2, Recents = 3 }
+public enum KeyCode : byte { Back = 1, Home = 2, Recents = 3, VolumeUp = 4, VolumeDown = 5 }
 
 public static class Codecs
 {
@@ -95,6 +95,43 @@ public sealed record KeyPayload(KeyCode Key)
     }
 }
 
+/// <summary>Receiver asks the phone to open an app (Android package name).</summary>
+public sealed record LaunchAppPayload(string Package)
+{
+    public byte[] Serialize() => new PayloadWriter().String(Package).ToArray();
+
+    public static LaunchAppPayload Parse(ReadOnlySpan<byte> data) => new(new PayloadReader(data).String());
+}
+
+/// <summary>Packages (from the receiver's known list) that are installed on the phone.</summary>
+public sealed record AppListPayload(IReadOnlyList<string> Packages)
+{
+    public byte[] Serialize()
+    {
+        var w = new PayloadWriter();
+        w.Byte(checked((byte)Packages.Count));
+        foreach (var p in Packages) w.String(p);
+        return w.ToArray();
+    }
+
+    public static AppListPayload Parse(ReadOnlySpan<byte> data)
+    {
+        var r = new PayloadReader(data);
+        int n = r.Byte();
+        var list = new List<string>(n);
+        for (int i = 0; i < n; i++) list.Add(r.String());
+        return new AppListPayload(list);
+    }
+}
+
+/// <summary>Text typed on the receiver, to be inserted into the phone's focused field.</summary>
+public sealed record TextPayload(string Text)
+{
+    public byte[] Serialize() => new PayloadWriter().Text(Text).ToArray();
+
+    public static TextPayload Parse(ReadOnlySpan<byte> data) => new(new PayloadReader(data).Text());
+}
+
 internal sealed class PayloadWriter
 {
     private readonly MemoryStream _ms = new();
@@ -114,6 +151,15 @@ internal sealed class PayloadWriter
     {
         var bytes = Encoding.UTF8.GetBytes(s);
         Byte(checked((byte)bytes.Length));
+        _ms.Write(bytes);
+        return this;
+    }
+
+    /// <summary>UTF-8 text with a 4-byte length prefix (for strings that may exceed 255 bytes).</summary>
+    public PayloadWriter Text(string s)
+    {
+        var bytes = Encoding.UTF8.GetBytes(s);
+        Int(bytes.Length);
         _ms.Write(bytes);
         return this;
     }
@@ -138,4 +184,11 @@ internal ref struct PayloadReader(ReadOnlySpan<byte> data)
     public bool Bool() => Byte() != 0;
     public int Int() => BinaryPrimitives.ReadInt32BigEndian(Take(4));
     public string String() => Encoding.UTF8.GetString(Take(Byte()));
+
+    public string Text()
+    {
+        int length = Int();
+        if (length < 0) throw new InvalidDataException("Negative text length");
+        return Encoding.UTF8.GetString(Take(length));
+    }
 }

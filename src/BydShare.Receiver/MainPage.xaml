@@ -5,70 +5,73 @@
              x:Class="BydShare.Receiver.MainPage"
              FlowDirection="RightToLeft"
              BackgroundColor="Black">
-    <Grid x:Name="Root" BackgroundColor="Black">
+    <Grid x:Name="Root" BackgroundColor="Black" IsClippedToBounds="True">
 
         <controls:VideoSurface x:Name="Video" HorizontalOptions="Center" VerticalOptions="Center" />
 
         <!-- Waiting / connect panel -->
         <Border x:Name="Overlay"
                 Style="{StaticResource Card}"
-                WidthRequest="460"
+                WidthRequest="480"
                 HorizontalOptions="Center"
                 VerticalOptions="Center"
                 Padding="26">
-            <ScrollView MaximumHeightRequest="420"><VerticalStackLayout Spacing="12">
-                <Label Text="BydShare Screen" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
-                <Label x:Name="StatusLabel" Text="جارٍ البحث عن الجوال…" FontSize="18" TextColor="{StaticResource TextMain}" />
-                <Label Text="الاتصال تلقائي: يتصل التطبيق بالجوال فور الانضمام إلى الهوتسبوت." FontSize="12" TextColor="{StaticResource TextMuted}" />
+            <ScrollView MaximumHeightRequest="440">
+                <VerticalStackLayout Spacing="12">
+                    <HorizontalStackLayout Spacing="14">
+                        <Image Source="logo" WidthRequest="56" HeightRequest="56" />
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="BydShare Screen" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource Primary}" />
+                            <Label x:Name="StatusLabel" Text="بانتظار الجوال…" FontSize="17" TextColor="{DynamicResource TextMain}" />
+                        </VerticalStackLayout>
+                    </HorizontalStackLayout>
 
-                <Button x:Name="AdvancedToggle"
-                        Text="خيارات متقدمة"
-                        HeightRequest="42"
-                        CornerRadius="12"
-                        BackgroundColor="{StaticResource Accent}"
-                        TextColor="{StaticResource TextMain}"
-                        Clicked="OnAdvancedClicked" />
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="١) فعّل هوتسبوت الجوال" FontSize="13" TextColor="{DynamicResource TextMuted}" />
+                        <Label Text="٢) صِل هذه الشاشة بالهوتسبوت — يتصل التطبيق تلقائياً" FontSize="13" TextColor="{DynamicResource TextMuted}" />
+                        <Label Text="٣) اضغط الإشعار على الجوال لبدء البث" FontSize="13" TextColor="{DynamicResource TextMuted}" />
+                    </VerticalStackLayout>
 
-                <VerticalStackLayout x:Name="AdvancedPanel" IsVisible="False" Spacing="10">
-                    <Label Text="عنوان الجوال يدوياً (IP أو IP:المنفذ)" FontSize="13" TextColor="{StaticResource TextMuted}" />
-                    <Entry x:Name="HostEntry"
-                           Keyboard="Url"
-                           FlowDirection="LeftToRight"
-                           Placeholder="192.168.43.1"
-                           TextColor="{StaticResource TextMain}"
-                           PlaceholderColor="{StaticResource TextMuted}"
-                           FontSize="20" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <Button Text="اتصال"
-                                FontAttributes="Bold"
-                                HeightRequest="48"
-                                CornerRadius="14"
-                                BackgroundColor="{StaticResource Primary}"
-                                TextColor="White"
-                                Clicked="OnConnectClicked" />
-                        <Button Grid.Column="1"
-                                Text="تلقائي"
-                                HeightRequest="48"
-                                CornerRadius="14"
-                                BackgroundColor="{StaticResource Border}"
-                                TextColor="{StaticResource TextMain}"
-                                Clicked="OnAutoClicked" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="تشغيل الصوت من الجوال" VerticalOptions="Center" TextColor="{StaticResource TextMain}" />
-                        <Switch x:Name="AudioSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnAudioToggled" />
-                    </Grid>
-                    <Button Text="السماح بالتشغيل التلقائي عند الإقلاع"
+                    <Button Text="خيارات متقدمة"
                             HeightRequest="42"
                             CornerRadius="12"
-                            BackgroundColor="{StaticResource Border}"
-                            TextColor="{StaticResource TextMain}"
-                            Clicked="OnOverlayPermissionClicked" />
+                            BackgroundColor="{DynamicResource Accent}"
+                            TextColor="#1C1F1E"
+                            Clicked="OnAdvancedClicked" />
+
+                    <VerticalStackLayout x:Name="AdvancedPanel" IsVisible="False" Spacing="10">
+                        <Label Text="عنوان الجوال يدوياً (IP أو IP:المنفذ)" FontSize="13" TextColor="{DynamicResource TextMuted}" />
+                        <Entry x:Name="HostEntry"
+                               Keyboard="Url"
+                               FlowDirection="LeftToRight"
+                               Placeholder="192.168.43.1"
+                               TextColor="{DynamicResource TextMain}"
+                               PlaceholderColor="{DynamicResource TextMuted}"
+                               FontSize="20" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button Text="اتصال" FontAttributes="Bold" HeightRequest="48" CornerRadius="14"
+                                    BackgroundColor="{DynamicResource Primary}" TextColor="{DynamicResource OnPrimary}"
+                                    Clicked="OnConnectClicked" />
+                            <Button Grid.Column="1" Text="تلقائي" HeightRequest="48" CornerRadius="14"
+                                    BackgroundColor="{DynamicResource Border}" TextColor="{DynamicResource TextMain}"
+                                    Clicked="OnAutoClicked" />
+                        </Grid>
+                        <Label Text="وضع العرض" FontSize="13" TextColor="{DynamicResource TextMuted}" />
+                        <Picker x:Name="DisplayModePicker" TextColor="{DynamicResource TextMain}" SelectedIndexChanged="OnDisplayModeChanged" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="تشغيل الصوت من الجوال" VerticalOptions="Center" TextColor="{DynamicResource TextMain}" />
+                            <Switch x:Name="AudioSwitch" Grid.Column="1" OnColor="{DynamicResource Primary}" Toggled="OnAudioToggled" />
+                        </Grid>
+                        <Button Text="السماح بالتشغيل التلقائي عند الإقلاع"
+                                HeightRequest="42" CornerRadius="12"
+                                BackgroundColor="{DynamicResource Border}" TextColor="{DynamicResource TextMain}"
+                                Clicked="OnOverlayPermissionClicked" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
-            </VerticalStackLayout></ScrollView>
+            </ScrollView>
         </Border>
 
-        <!-- Debug readout (toggle by tapping the top corner) -->
+        <!-- Session stats (toggle by tapping the top corner) -->
         <Label x:Name="DebugLabel"
                IsVisible="False"
                Margin="110,14,14,0"
@@ -76,7 +79,7 @@
                VerticalOptions="Start"
                FlowDirection="LeftToRight"
                FontSize="14"
-               TextColor="{StaticResource Accent}"
+               TextColor="{DynamicResource Accent}"
                BackgroundColor="#99000000"
                Padding="8,4" />
         <Grid x:Name="DebugTapArea" WidthRequest="96" HeightRequest="96"
@@ -86,7 +89,7 @@
             </Grid.GestureRecognizers>
         </Grid>
 
-        <!-- Bottom edge strip: tap or swipe up to reveal the navigation bar -->
+        <!-- Bottom edge strip: tap or swipe up to reveal the control bar -->
         <Grid x:Name="EdgeStrip" IsVisible="False" HeightRequest="36" VerticalOptions="End" BackgroundColor="Transparent">
             <Grid.GestureRecognizers>
                 <TapGestureRecognizer Tapped="OnEdgeTapped" />
@@ -105,11 +108,17 @@
             <Border.StrokeShape>
                 <RoundRectangle CornerRadius="28" />
             </Border.StrokeShape>
-            <HorizontalStackLayout Spacing="12" FlowDirection="LeftToRight">
-                <Button Text="رجوع" WidthRequest="120" CornerRadius="20" BackgroundColor="{StaticResource Accent}" TextColor="{StaticResource TextMain}" Clicked="OnBackClicked" />
-                <Button Text="الرئيسية" WidthRequest="120" CornerRadius="20" BackgroundColor="{StaticResource Accent}" TextColor="{StaticResource TextMain}" Clicked="OnHomeClicked" />
-                <Button Text="التطبيقات" WidthRequest="120" CornerRadius="20" BackgroundColor="{StaticResource Accent}" TextColor="{StaticResource TextMain}" Clicked="OnRecentsClicked" />
-            </HorizontalStackLayout>
+            <VerticalStackLayout Spacing="10" FlowDirection="RightToLeft">
+                <HorizontalStackLayout x:Name="Dock" Spacing="8" HorizontalOptions="Center" IsVisible="False" />
+                <HorizontalStackLayout Spacing="8" HorizontalOptions="Center" FlowDirection="LeftToRight">
+                    <Button Text="رجوع" WidthRequest="96" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnBackClicked" />
+                    <Button Text="الرئيسية" WidthRequest="96" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnHomeClicked" />
+                    <Button Text="التطبيقات" WidthRequest="96" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnRecentsClicked" />
+                    <Button Text="صوت −" WidthRequest="72" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnVolumeDownClicked" />
+                    <Button Text="صوت +" WidthRequest="72" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnVolumeUpClicked" />
+                    <Button Text="لوحة المفاتيح" WidthRequest="112" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnKeyboardClicked" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
         </Border>
     </Grid>
 </ContentPage>

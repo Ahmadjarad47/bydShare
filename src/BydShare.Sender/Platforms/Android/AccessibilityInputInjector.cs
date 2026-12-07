@@ -56,6 +56,23 @@ public sealed class AccessibilityInputInjector : IInputInjector
         if (action is { } a) _service.PerformGlobalAction(a);
     }
 
+    /// <summary>Appends text to the focused editable field (ACTION_SET_TEXT).</summary>
+    public void OnText(TextPayload text)
+    {
+        var node = _service.RootInActiveWindow?.FindFocus(Android.Views.Accessibility.NodeFocus.Input);
+        if (node == null || !node.Editable)
+        {
+            BydLog.W("No focused editable field for text input");
+            return;
+        }
+
+        bool hint = OperatingSystem.IsAndroidVersionAtLeast(26) && node.ShowingHintText;
+        var combined = TextEditing.Append(node.Text?.ToString(), hint, text.Text);
+        using var args = new Bundle();
+        args.PutCharSequence(Android.Views.Accessibility.AccessibilityNodeInfo.ActionArgumentSetTextCharsequence, combined);
+        node.PerformAction(Android.Views.Accessibility.Action.SetText, args);
+    }
+
     private void TryDispatch()
     {
         if (_inFlight) return;

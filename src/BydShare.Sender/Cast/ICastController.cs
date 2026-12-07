@@ -21,4 +21,13 @@ public interface ICastController
 
     bool AudioEnabled { get; set; }
     bool ListenOnLaunch { get; set; }
+
+    BydShare.Core.QualityPreset Quality { get; set; }
+    bool ForceLandscape { get; set; }
+    bool KeepAwake { get; set; }
+    int AutoStopMinutes { get; set; }
+
+    /// <summary>"Display over other apps": needed for force-landscape, keep-screen-on and launching apps.</summary>
+    bool CanDrawOverlays { get; }
+    void OpenOverlaySettings();
 }

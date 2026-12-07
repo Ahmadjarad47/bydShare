@@ -5,7 +5,8 @@ using Android.Views;
 
 namespace BydShare.Sender.Cast;
 
-internal readonly record struct ScreenSize(int Width, int Height, int DensityDpi);
+/// <param name="Rotation">Display rotation in degrees (0, 90, 180, 270).</param>
+internal readonly record struct ScreenSize(int Width, int Height, int DensityDpi, int Rotation = 0);
 
 internal static class ScreenMetrics
 {
@@ -18,6 +19,6 @@ internal static class ScreenMetrics
 #pragma warning disable CA1422 // GetRealMetrics: still the only rotation-aware API usable from a Service context
         display.GetRealMetrics(metrics);
 #pragma warning restore CA1422
-        return new ScreenSize(metrics.WidthPixels, metrics.HeightPixels, (int)metrics.DensityDpi);
+        return new ScreenSize(metrics.WidthPixels, metrics.HeightPixels, (int)metrics.DensityDpi, (int)display.Rotation * 90);
     }
 }

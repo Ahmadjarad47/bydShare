@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.Threading.Channels;
+using BydShare.Core;
 using BydShare.Protocol;
 
 namespace BydShare.Sender.Cast;
@@ -9,7 +10,7 @@ namespace BydShare.Sender.Cast;
 /// Moves encoded frames from the encoder thread to the socket with simple backpressure: when the writer is
 /// behind (more than <see cref="MaxPending"/> frames queued, or one send in flight for too long) non-key frames
 /// are dropped; the stream is then "broken" until the next key frame, so a sync frame is requested as soon as
-/// the queue has drained.
+/// the queue has drained. Also exposes link-health samples for the bitrate controller.
 /// </summary>
 internal sealed class FrameSender : IDisposable
 {
@@ -19,14 +20,17 @@ internal sealed class FrameSender : IDisposable
     private readonly PacketWriter _writer;
     private readonly Action _requestKeyFrame;
     private readonly Channel<EncodedFrame> _queue =
-        Channel.CreateUnbounded<EncodedFrame>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+        Channel.CreateUnbounded<EncodedFrame>(new UnboundedChannelOptions { SingleReader = false, SingleWriter = true });
 
     private int _pending;
     private long _inFlightSince; // Stopwatch ticks, 0 = idle
+    private long _maxSendTicks;  // longest completed send since the last sample
+    private long _dropped;
+    private long _droppedAtLastSample;
     private volatile bool _waitingForKey;
     private volatile bool _syncRequested;
 
-    public long DroppedFrames { get; private set; }
+    public long DroppedFrames => Interlocked.Read(ref _dropped);
 
     public FrameSender(PacketWriter writer, Action requestKeyFrame)
     {
@@ -47,12 +51,37 @@ internal sealed class FrameSender : IDisposable
         if (_waitingForKey || IsBehind())
         {
             _waitingForKey = true;
-            DroppedFrames++;
+            Interlocked.Increment(ref _dropped);
             ArrayPool<byte>.Shared.Return(frame.Buffer);
             RequestSyncIfCaughtUp();
             return;
         }
         Push(frame);
+    }
+
+    /// <summary>Discards everything queued (used when the encoder is replaced after a size change).</summary>
+    public void Reset()
+    {
+        while (_queue.Reader.TryRead(out var frame))
+        {
+            Interlocked.Decrement(ref _pending);
+            ArrayPool<byte>.Shared.Return(frame.Buffer);
+        }
+        _waitingForKey = false;
+        _syncRequested = false;
+    }
+
+    /// <summary>Health of the send path since the previous call (about once a second).</summary>
+    public LinkSample TakeSample()
+    {
+        long dropped = DroppedFrames;
+        int droppedDelta = (int)(dropped - _droppedAtLastSample);
+        _droppedAtLastSample = dropped;
+
+        long worst = Interlocked.Exchange(ref _maxSendTicks, 0);
+        long since = Volatile.Read(ref _inFlightSince);
+        if (since != 0) worst = Math.Max(worst, Stopwatch.GetTimestamp() - since);
+        return new LinkSample(Volatile.Read(ref _pending), droppedDelta, worst * 1000.0 / Stopwatch.Frequency);
     }
 
     private bool IsBehind()
@@ -83,7 +112,8 @@ internal sealed class FrameSender : IDisposable
     {
         await foreach (var frame in _queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
         {
-            Volatile.Write(ref _inFlightSince, Stopwatch.GetTimestamp());
+            long start = Stopwatch.GetTimestamp();
+            Volatile.Write(ref _inFlightSince, start);
             try
             {
                 await _writer.WriteAsync(PacketType.Video, frame.Flags, frame.PtsUs,
@@ -91,7 +121,11 @@ internal sealed class FrameSender : IDisposable
             }
             finally
             {
+                long took = Stopwatch.GetTimestamp() - start;
                 Volatile.Write(ref _inFlightSince, 0);
+                long seen;
+                while (took > (seen = Interlocked.Read(ref _maxSendTicks)) &&
+                       Interlocked.CompareExchange(ref _maxSendTicks, took, seen) != seen) { }
                 ArrayPool<byte>.Shared.Return(frame.Buffer);
                 Interlocked.Decrement(ref _pending);
             }
@@ -102,7 +136,6 @@ internal sealed class FrameSender : IDisposable
     public void Dispose()
     {
         _queue.Writer.TryComplete();
-        while (_queue.Reader.TryRead(out var frame))
-            ArrayPool<byte>.Shared.Return(frame.Buffer);
+        Reset();
     }
 }
