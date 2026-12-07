@@ -7,10 +7,18 @@ public interface ICastController
     string StatusMessage { get; }
     event Action? StateChanged;
 
-    /// <summary>Asks for screen-capture consent and starts the cast service.</summary>
+    /// <summary>Asks for the needed permissions and screen-capture consent, then starts casting.</summary>
     void Start();
+
+    /// <summary>Stops casting and the listener.</summary>
     void Stop();
 
     /// <summary>IPv4 addresses of this phone, e.g. "ap0: 192.168.43.1".</summary>
     IReadOnlyList<string> GetLocalAddresses();
+
+    bool IsAccessibilityEnabled { get; }
+    void OpenAccessibilitySettings();
+
+    bool AudioEnabled { get; set; }
+    bool ListenOnLaunch { get; set; }
 }

@@ -7,4 +7,11 @@ public static class ProtocolConstants
     public const int ProtocolVersion = 1;
     public const int HeaderSize = 14;
     public const int MaxPayloadSize = 8 * 1024 * 1024;
+
+    // Audio is fixed-format PCM16 so Config needs no audio fields.
+    public const int AudioSampleRate = 48000;
+    public const int AudioChannels = 2;
+    public const int AudioChunkMs = 10;
+    public const int AudioBytesPerMs = AudioSampleRate / 1000 * AudioChannels * 2;
+    public const int AudioChunkBytes = AudioBytesPerMs * AudioChunkMs;
 }

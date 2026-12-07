@@ -15,7 +15,7 @@ namespace BydShare.Sender;
 public class MainActivity : MauiAppCompatActivity
 {
     private const int ProjectionRequestCode = 4101;
-    private const int NotificationRequestCode = 4102;
+    private const int PermissionsRequestCode = 4102;
 
     public static MainActivity? Current { get; private set; }
 
@@ -23,6 +23,15 @@ public class MainActivity : MauiAppCompatActivity
     {
         base.OnCreate(savedInstanceState);
         Current = this;
+
+        if (AppSettings.ListenOnLaunch && CastStatus.State == CastState.Idle) StartListener();
+        HandleIntent(Intent);
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        HandleIntent(intent);
     }
 
     protected override void OnDestroy()
@@ -31,13 +40,37 @@ public class MainActivity : MauiAppCompatActivity
         base.OnDestroy();
     }
 
-    /// <summary>Step 1: notification permission (API 33+), step 2: projection consent, step 3: service.</summary>
+    private void HandleIntent(Intent? intent)
+    {
+        if (intent?.Action != ConsentNotifier.ActionRequestCast) return;
+        intent.SetAction(Intent.ActionMain); // consume, so a rotation/recreate doesn't re-trigger it
+        RequestCast();
+    }
+
+    private void StartListener()
+    {
+        try
+        {
+            StartForegroundService(new Intent(this, typeof(ScreenCastService)).SetAction(ScreenCastService.ActionListen));
+        }
+        catch (Exception ex)
+        {
+            BydLog.W($"Could not start listener: {ex.Message}");
+        }
+    }
+
+    /// <summary>Step 1: runtime permissions, step 2: projection consent, step 3: service (after consent).</summary>
     public void RequestCast()
     {
-        if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
-            CheckSelfPermission(Manifest.Permission.PostNotifications) != Permission.Granted)
+        var missing = new List<string>();
+        if (OperatingSystem.IsAndroidVersionAtLeast(33) && CheckSelfPermission(Manifest.Permission.PostNotifications) != Permission.Granted)
+            missing.Add(Manifest.Permission.PostNotifications);
+        if (AppSettings.AudioEnabled && CheckSelfPermission(Manifest.Permission.RecordAudio) != Permission.Granted)
+            missing.Add(Manifest.Permission.RecordAudio);
+
+        if (missing.Count > 0)
         {
-            RequestPermissions([Manifest.Permission.PostNotifications], NotificationRequestCode);
+            RequestPermissions(missing.ToArray(), PermissionsRequestCode);
             return;
         }
         LaunchProjectionConsent();
@@ -48,8 +81,8 @@ public class MainActivity : MauiAppCompatActivity
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, [GeneratedEnum] Permission[] grantResults)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
-        // The foreground service works without the notification permission (it is just less visible), so continue either way.
-        if (requestCode == NotificationRequestCode) LaunchProjectionConsent();
+        // Casting still works without them (no notification / no audio), so continue either way.
+        if (requestCode == PermissionsRequestCode) LaunchProjectionConsent();
     }
 
 #pragma warning disable CS0672, CA1422 // OnActivityResult is the simplest hook for the projection consent intent
@@ -64,7 +97,7 @@ public class MainActivity : MauiAppCompatActivity
             // Projection is obtained inside the service AFTER startForeground (required on Android 14+).
             StartForegroundService(new Intent(this, typeof(ScreenCastService)));
         }
-        else
+        else if (CastStatus.State == CastState.Idle)
         {
             CastStatus.Set(CastState.Idle, "تم رفض إذن التقاط الشاشة");
         }

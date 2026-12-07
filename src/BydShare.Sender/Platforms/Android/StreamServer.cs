@@ -4,17 +4,30 @@ using BydShare.Protocol;
 
 namespace BydShare.Sender.Cast;
 
-/// <summary>TCP listener; serves one receiver at a time. Stays alive across client reconnects.</summary>
+/// <summary>
+/// TCP listener; serves one receiver at a time and stays alive across reconnects. A receiver that connects
+/// before screen-capture consent exists is held (after its Hello) while <c>onConsentNeeded</c> prompts the user.
+/// </summary>
 internal sealed class StreamServer
 {
-    private readonly ClientSession _session;
-    private readonly int _port;
+    private static readonly TimeSpan ConsentWait = TimeSpan.FromMinutes(2);
 
-    public StreamServer(ClientSession session, int port = ProtocolConstants.DefaultPort)
+    private readonly ClientSession _session;
+    private readonly ProjectionGate _gate;
+    private readonly Action _onConsentNeeded;
+    private readonly int _port;
+    private CancellationTokenSource? _sessionCts;
+
+    public StreamServer(ClientSession session, ProjectionGate gate, Action onConsentNeeded, int port = ProtocolConstants.DefaultPort)
     {
         _session = session;
+        _gate = gate;
+        _onConsentNeeded = onConsentNeeded;
         _port = port;
     }
+
+    /// <summary>Ends the current client session (e.g. the projection was stopped).</summary>
+    public void AbortSession() => Interlocked.Exchange(ref _sessionCts, null)?.Cancel();
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -28,13 +41,14 @@ internal sealed class StreamServer
         {
             while (!ct.IsCancellationRequested)
             {
-                CastStatus.Set(CastState.WaitingForClient, "بانتظار اتصال شاشة السيارة…");
+                PublishIdle();
                 using var client = await listener.AcceptTcpClientAsync(ct).ConfigureAwait(false);
                 BydLog.D($"Client connected: {client.Client.RemoteEndPoint}");
                 try
                 {
-                    await _session.RunAsync(client, ct).ConfigureAwait(false);
+                    await ServeAsync(client, ct).ConfigureAwait(false);
                 }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { /* session aborted */ }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex)
                 {
@@ -47,5 +61,55 @@ internal sealed class StreamServer
         {
             listener.Stop();
         }
+    }
+
+    private async Task ServeAsync(TcpClient client, CancellationToken ct)
+    {
+        using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _sessionCts = sessionCts;
+        try
+        {
+            var (reader, writer, hello) = await ClientSession.HandshakeAsync(client, sessionCts.Token).ConfigureAwait(false);
+            using var _ = writer;
+
+            var projection = _gate.Current;
+            if (projection == null)
+            {
+                CastStatus.Set(CastState.Listening, "الشاشة متصلة — اضغط الإشعار لبدء البث");
+                _onConsentNeeded();
+                projection = await WaitForProjectionAsync(client, sessionCts.Token).ConfigureAwait(false);
+                if (projection == null) return;
+            }
+            await _session.RunAsync(reader, writer, hello, projection, sessionCts.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _sessionCts, null, sessionCts);
+        }
+    }
+
+    private async Task<ProjectionContext?> WaitForProjectionAsync(TcpClient client, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + ConsentWait;
+        while (DateTime.UtcNow < deadline)
+        {
+            var available = _gate.WaitAsync();
+            await Task.WhenAny(available, Task.Delay(500, ct)).ConfigureAwait(false);
+            if (available.IsCompletedSuccessfully) return available.Result;
+            if (IsClosedByPeer(client)) return null;
+        }
+        return null;
+    }
+
+    private static bool IsClosedByPeer(TcpClient client)
+    {
+        try { return client.Client.Poll(0, SelectMode.SelectRead) && client.Client.Available == 0; }
+        catch (Exception) { return true; }
+    }
+
+    private void PublishIdle()
+    {
+        if (_gate.Current != null) CastStatus.Set(CastState.WaitingForClient, "بانتظار اتصال شاشة السيارة…");
+        else CastStatus.Set(CastState.Listening, "جاهز — بانتظار الشاشة (أو اضغط ابدأ البث)");
     }
 }

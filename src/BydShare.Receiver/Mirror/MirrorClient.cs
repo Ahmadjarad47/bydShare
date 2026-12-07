@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Sockets;
 using Android.Views;
+using BydShare.Core;
 using BydShare.Protocol;
 using BydShare.Receiver.Controls;
 
@@ -8,31 +9,33 @@ namespace BydShare.Receiver.Mirror;
 
 public enum ConnectionState { Idle, Connecting, Streaming, Reconnecting }
 
-public readonly record struct MirrorStats(int RttMs, double Fps, int Width, int Height, string Codec);
+public readonly record struct MirrorStats(int RttMs, double Fps, int Width, int Height, string Codec, int AudioBufferMs);
 
 /// <summary>
-/// Connects to the phone, receives video and renders it on the host's Surface. Reconnects with backoff until
-/// cancelled. UI-agnostic on purpose: phase 3 (auto-connect) just calls <see cref="RunAsync"/> with the
-/// gateway / NSD address. Events fire on background threads.
+/// Connects to the phone, receives video/audio and renders them; sends touch and key input. Reconnects forever
+/// with capped backoff until cancelled. Targets come from an <see cref="ITargetProvider"/> (auto or manual).
+/// Events fire on background threads.
 /// </summary>
 public sealed class MirrorClient : IDisposable
 {
-    private static readonly TimeSpan InitialBackoff = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
     private const long KeyFrameRequestMinIntervalMs = 500;
 
     private readonly ISurfaceHost _surfaceHost;
     private readonly Func<ScreenInfo> _screen;
     private readonly IReadOnlyList<string> _codecs;
+    private readonly BackoffPolicy _backoff = new(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(5));
     private readonly object _gate = new();
 
     private VideoDecoder? _decoder;
     private ConfigPayload? _config;
     private byte[]? _csd;
     private PacketWriter? _writer;
+    private InputSender? _input;
+    private AudioPlayer? _audio;
     private long _lastKeyFrameRequestTicks;
     private int _rttMs = -1;
+    private TaskCompletionSource _wake = NewWake();
 
     public event Action<ConnectionState, string>? StateChanged;
     public event Action<int, int>? VideoSizeChanged;
@@ -46,30 +49,73 @@ public sealed class MirrorClient : IDisposable
         _surfaceHost.SurfaceChanged += OnSurfaceChanged;
     }
 
-    public async Task RunAsync(string host, int port, CancellationToken ct)
+    /// <summary>Cuts the current reconnect wait short (e.g. a Wi-Fi network just became available).</summary>
+    public void WakeUp() => _wake.TrySetResult();
+
+    public void SendTouch(TouchPayload touch) => _input?.SendTouch(touch);
+
+    public void SendKey(KeyCode key) => _input?.SendKey(new KeyPayload(key));
+
+    public async Task RunAsync(ITargetProvider provider, CancellationToken ct)
     {
-        var backoff = InitialBackoff;
+        _backoff.Reset();
+        int attempt = 0;
         while (!ct.IsCancellationRequested)
         {
             bool streamed = false;
             try
             {
-                SetState(ConnectionState.Connecting, $"جارٍ الاتصال بـ {host}…");
-                streamed = await ConnectOnceAsync(host, port, ct).ConfigureAwait(false);
+                SetState(ConnectionState.Connecting, "جارٍ البحث عن الجوال…");
+                var targets = await provider.GetTargetsAsync(attempt, ct).ConfigureAwait(false);
+                foreach (var target in targets)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    SetState(ConnectionState.Connecting, $"جارٍ الاتصال بـ {target}…");
+                    streamed = await TryConnectAsync(target, ct).ConfigureAwait(false);
+                    if (streamed) { provider.OnConnected(target); break; }
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                BydLog.W($"Connection error: {ex.Message}");
+                BydLog.W($"Connect cycle failed: {ex.Message}");
             }
-
             if (ct.IsCancellationRequested) break;
-            backoff = streamed ? InitialBackoff : TimeSpan.FromMilliseconds(Math.Min(backoff.TotalMilliseconds * 1.6, MaxBackoff.TotalMilliseconds));
+
+            if (streamed) { _backoff.Reset(); attempt = 0; }
+            else attempt++;
+
             SetState(ConnectionState.Reconnecting, "بانتظار الجوال…");
-            try { await Task.Delay(backoff, ct).ConfigureAwait(false); }
-            catch (OperationCanceledException) { break; }
+            if (!await WaitBeforeRetryAsync(_backoff.Next(), ct).ConfigureAwait(false)) break;
         }
         SetState(ConnectionState.Idle, "غير متصل");
+    }
+
+    private async Task<bool> TryConnectAsync(Endpoint target, CancellationToken ct)
+    {
+        try
+        {
+            return await ConnectOnceAsync(target.Host, target.Port, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            BydLog.W($"Connection to {target} failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <returns>false when cancelled.</returns>
+    private async Task<bool> WaitBeforeRetryAsync(TimeSpan delay, CancellationToken ct)
+    {
+        var wake = _wake = NewWake();
+        try
+        {
+            var winner = await Task.WhenAny(Task.Delay(delay, ct), wake.Task).ConfigureAwait(false);
+            if (winner == wake.Task) _backoff.Reset();
+            return !ct.IsCancellationRequested;
+        }
+        catch (OperationCanceledException) { return false; }
     }
 
     /// <returns>true if a Config was received (i.e. the stream actually started).</returns>
@@ -88,11 +134,14 @@ public sealed class MirrorClient : IDisposable
         _writer = writer;
 
         var screen = _screen();
-        var hello = new HelloPayload(ProtocolConstants.ProtocolVersion, screen.Width, screen.Height, screen.DensityDpi, _codecs, WantsAudio: false);
+        var hello = new HelloPayload(ProtocolConstants.ProtocolVersion, screen.Width, screen.Height, screen.DensityDpi,
+            _codecs, ReceiverSettings.AudioEnabled);
         await writer.WriteAsync(PacketType.Hello, hello.Serialize(), ct).ConfigureAwait(false);
+        SetState(ConnectionState.Connecting, "تم الاتصال — بانتظار موافقة الجوال على البث…");
 
-        using var pingCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var pingTask = Task.Run(() => PingLoopAsync(writer, pingCts.Token), CancellationToken.None);
+        using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var pingTask = Task.Run(() => PingLoopAsync(writer, sessionCts.Token), CancellationToken.None);
+        _input = new InputSender(writer, sessionCts.Token);
         bool streamed = false;
         try
         {
@@ -106,7 +155,9 @@ public sealed class MirrorClient : IDisposable
         }
         finally
         {
-            pingCts.Cancel();
+            sessionCts.Cancel();
+            _input?.Dispose();
+            _input = null;
             try { await pingTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
             catch (Exception ex) { BydLog.W($"Ping loop ended: {ex.Message}"); }
 
@@ -116,6 +167,8 @@ public sealed class MirrorClient : IDisposable
                 DisposeDecoder();
                 _config = null;
                 _csd = null;
+                _audio?.Dispose();
+                _audio = null;
             }
             if (ct.IsCancellationRequested) await TrySendByeAsync(writer).ConfigureAwait(false);
         }
@@ -133,13 +186,31 @@ public sealed class MirrorClient : IDisposable
             case PacketType.Video:
                 OnVideo(packet);
                 return true;
+            case PacketType.Audio:
+                OnAudio(packet);
+                return true;
             case PacketType.Pong:
                 Volatile.Write(ref _rttMs, (int)Math.Max(0, (NowUs() - packet.PtsUs) / 1000));
                 return true;
             case PacketType.Bye:
                 return false;
             default:
-                return true; // Audio etc.: later phases
+                return true;
+        }
+    }
+
+    private void OnAudio(Packet packet)
+    {
+        if (!ReceiverSettings.AudioEnabled) return;
+        lock (_gate)
+        {
+            try { _audio ??= new AudioPlayer(); }
+            catch (Exception ex)
+            {
+                BydLog.E("AudioTrack creation failed", ex);
+                return;
+            }
+            _audio.Push(packet.Payload);
         }
     }
 
@@ -161,10 +232,7 @@ public sealed class MirrorClient : IDisposable
     {
         if (packet.IsCodecConfig)
         {
-            lock (_gate)
-            {
-                _csd = packet.Payload.ToArray(); // once per stream, not a hot path
-            }
+            lock (_gate) _csd = packet.Payload.ToArray(); // once per stream, not a hot path
         }
 
         bool dropped;
@@ -239,10 +307,12 @@ public sealed class MirrorClient : IDisposable
 
             long frames;
             ConfigPayload? config;
+            int audioMs;
             lock (_gate)
             {
                 frames = _decoder?.FramesRendered ?? 0;
                 config = _config;
+                audioMs = _audio?.BufferedMs ?? 0;
             }
             long nowTicks = Stopwatch.GetTimestamp();
             double seconds = (nowTicks - lastTicks) / (double)Stopwatch.Frequency;
@@ -252,7 +322,7 @@ public sealed class MirrorClient : IDisposable
 
             StatsUpdated?.Invoke(new MirrorStats(
                 Volatile.Read(ref _rttMs), fps, config?.Width ?? 0, config?.Height ?? 0,
-                config?.CodecMime == Codecs.Hevc ? "HEVC" : "H.264"));
+                config?.CodecMime == Codecs.Hevc ? "HEVC" : "H.264", audioMs));
         }
     }
 
@@ -266,6 +336,8 @@ public sealed class MirrorClient : IDisposable
         catch (Exception) { /* connection already gone */ }
     }
 
+    private static TaskCompletionSource NewWake() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private static long NowUs() => Stopwatch.GetTimestamp() * 1_000_000L / Stopwatch.Frequency;
 
     private void SetState(ConnectionState state, string message) => StateChanged?.Invoke(state, message);
@@ -273,6 +345,11 @@ public sealed class MirrorClient : IDisposable
     public void Dispose()
     {
         _surfaceHost.SurfaceChanged -= OnSurfaceChanged;
-        lock (_gate) DisposeDecoder();
+        lock (_gate)
+        {
+            DisposeDecoder();
+            _audio?.Dispose();
+            _audio = null;
+        }
     }
 }

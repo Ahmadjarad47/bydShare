@@ -44,7 +44,36 @@
                     TextColor="White"
                     Clicked="OnToggleClicked" />
 
-            <Label Text="١) فعّل هوتسبوت الجوال وصِل شاشة السيارة به.  ٢) اضغط ابدأ البث ووافق على التقاط الشاشة.  ٣) افتح تطبيق الشاشة على السيارة واضغط اتصال."
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="التحكم باللمس من الشاشة" FontSize="13" TextColor="{StaticResource TextMuted}" />
+                    <Label x:Name="AccessibilityLabel" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextMain}" />
+                    <Button x:Name="AccessibilityButton"
+                            Text="فتح إعدادات إمكانية الوصول"
+                            HeightRequest="46"
+                            CornerRadius="12"
+                            BackgroundColor="{StaticResource Accent}"
+                            TextColor="{StaticResource TextMain}"
+                            Clicked="OnAccessibilityClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="الصوت على الشاشة" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
+                        <Switch x:Name="AudioSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnAudioToggled" />
+                    </Grid>
+                    <Label Text="عند الإيقاف استخدم بلوتوث السيارة للصوت." FontSize="12" TextColor="{StaticResource TextMuted}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="الاستماع عند فتح التطبيق" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
+                        <Switch x:Name="ListenSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnListenToggled" />
+                    </Grid>
+                    <Label Text="يتيح للشاشة الاتصال أولاً ثم يظهر إشعار «اضغط لبدء البث»." FontSize="12" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="١) فعّل هوتسبوت الجوال وصِل شاشة السيارة به.  ٢) افتح تطبيق الشاشة على السيارة (يتصل تلقائياً).  ٣) اضغط الإشعار «اضغط لبدء البث» ووافق على التقاط الشاشة. يمكنك أيضاً استخدام زر BydShare في الإعدادات السريعة."
                    FontSize="13" TextColor="{StaticResource TextMuted}" />
         </VerticalStackLayout>
     </ScrollView>

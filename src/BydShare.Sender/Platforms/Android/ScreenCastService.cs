@@ -7,19 +7,29 @@ using Android.OS;
 namespace BydShare.Sender.Cast;
 
 /// <summary>
-/// Foreground service (type mediaProjection) that owns the projection, the virtual display and the TCP server.
-/// The projection and listener stay alive between receiver connections, so reconnecting needs no new consent.
+/// Foreground service with two levels:
+/// <list type="bullet">
+/// <item>Listening: only the TCP listener + NSD advert run (FGS type connectedDevice), so the car can connect
+/// first and trigger the "tap to start" notification.</item>
+/// <item>Casting: after the user consents, the service is promoted to type mediaProjection (+ connectedDevice),
+/// holds the projection and the single VirtualDisplay. Both stay alive between receiver connections.</item>
+/// </list>
 /// </summary>
-[Service(Exported = false, ForegroundServiceType = ForegroundService.TypeMediaProjection)]
+[Service(Exported = false, ForegroundServiceType = ForegroundService.TypeMediaProjection | ForegroundService.TypeConnectedDevice)]
 public class ScreenCastService : Service
 {
     public const string ActionStop = "com.bydshare.sender.STOP";
+    public const string ActionListen = "com.bydshare.sender.LISTEN";
     private const string ChannelId = "bydshare_cast";
     private const int NotificationId = 4201;
 
+    private readonly ProjectionGate _gate = new();
     private MediaProjection? _projection;
     private ProjectionCallback? _callback;
     private VirtualDisplayHost? _display;
+    private StreamServer? _server;
+    private NsdRegistrar? _nsd;
+    private ConsentNotifier? _consent;
     private CancellationTokenSource? _cts;
     private Task? _serverTask;
 
@@ -27,31 +37,36 @@ public class ScreenCastService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        if (intent?.Action == ActionStop)
+        switch (intent?.Action)
         {
-            StopSelf();
-            return StartCommandResult.NotSticky;
-        }
-        if (_serverTask != null) return StartCommandResult.NotSticky; // already running
+            case ActionStop:
+                StopSelf();
+                return StartCommandResult.NotSticky;
 
-        // Android 14+: startForeground (with the mediaProjection type) MUST precede getMediaProjection.
-        StartInForeground();
+            case ActionListen:
+                StartInForeground(ForegroundService.TypeConnectedDevice, "جاهز لاتصال الشاشة");
+                EnsureListener();
+                return StartCommandResult.NotSticky;
 
-        try
-        {
-            BeginProjection();
+            default:
+                // Android 14+: startForeground (with the mediaProjection type) MUST precede getMediaProjection.
+                StartInForeground(ForegroundService.TypeMediaProjection | ForegroundService.TypeConnectedDevice, "بث الشاشة نشط");
+                EnsureListener();
+                try
+                {
+                    BeginProjection();
+                }
+                catch (Exception ex)
+                {
+                    BydLog.E("Failed to start projection", ex);
+                    EndProjection();
+                    CastStatus.Set(CastState.Listening, "تعذّر بدء التقاط الشاشة");
+                }
+                return StartCommandResult.NotSticky;
         }
-        catch (Exception ex)
-        {
-            BydLog.E("Failed to start projection", ex);
-            CastStatus.Set(CastState.Idle, "تعذّر بدء التقاط الشاشة");
-            StopSelf();
-            return StartCommandResult.NotSticky;
-        }
-        return StartCommandResult.NotSticky;
     }
 
-    private void StartInForeground()
+    private void StartInForeground(ForegroundService type, string text)
     {
         var channel = new NotificationChannel(ChannelId, "BydShare", NotificationImportance.Low);
         ((NotificationManager)GetSystemService(NotificationService)!).CreateNotificationChannel(channel);
@@ -63,42 +78,64 @@ public class ScreenCastService : Service
 
         var notification = new Notification.Builder(this, ChannelId)
             .SetContentTitle("BydShare")
-            .SetContentText("بث الشاشة نشط")
+            .SetContentText(text)
             .SetSmallIcon(Android.Resource.Drawable.IcMediaPlay)
             .SetContentIntent(open)
             .SetOngoing(true)
             .AddAction(new Notification.Action.Builder(null, "إيقاف", stop).Build())
             .Build();
 
-        StartForeground(NotificationId, notification, ForegroundService.TypeMediaProjection);
+        StartForeground(NotificationId, notification, type);
+    }
+
+    private void EnsureListener()
+    {
+        if (_serverTask != null) return;
+
+        _consent = new ConsentNotifier(this);
+        var session = new ClientSession(() => ScreenMetrics.Get(this), new AccessibilityInjectorProxy(), () => AppSettings.AudioEnabled);
+        _server = new StreamServer(session, _gate, _consent.ShowConsentNeeded);
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        var server = _server;
+        _serverTask = Task.Run(() => server.RunAsync(ct), CancellationToken.None);
+
+        _nsd = new NsdRegistrar(this);
+        _nsd.Register(BydShare.Protocol.ProtocolConstants.DefaultPort);
+        CastStatus.Set(CastState.Listening, "جاهز — بانتظار الشاشة (أو اضغط ابدأ البث)");
     }
 
     private void BeginProjection()
     {
+        EndProjection(); // a fresh consent replaces any previous projection
+
         var grant = ProjectionGrant.Take() ?? throw new InvalidOperationException("No projection consent available");
         var manager = (MediaProjectionManager)GetSystemService(MediaProjectionService)!;
         _projection = manager.GetMediaProjection(grant.ResultCode, grant.Data)
                       ?? throw new InvalidOperationException("GetMediaProjection returned null");
 
         // Callback must be registered before createVirtualDisplay (Android 14+).
-        _callback = new ProjectionCallback(() => new Handler(Looper.MainLooper!).Post(StopSelf));
+        _callback = new ProjectionCallback(() => new Handler(Looper.MainLooper!).Post(OnProjectionStopped));
         _projection.RegisterCallback(_callback, new Handler(Looper.MainLooper!));
 
-        var screen = ScreenMetrics.Get(this);
-        _display = VirtualDisplayHost.Create(_projection, screen);
-
-        var server = new StreamServer(new ClientSession(_display, screen, new NullInputInjector()));
-        _cts = new CancellationTokenSource();
-        var ct = _cts.Token;
-        _serverTask = Task.Run(() => server.RunAsync(ct), CancellationToken.None);
+        _display = VirtualDisplayHost.Create(_projection, ScreenMetrics.Get(this));
+        _consent?.Cancel();
+        _gate.Set(new ProjectionContext(_projection, _display));
+        CastStatus.Set(CastState.WaitingForClient, "بانتظار اتصال شاشة السيارة…");
     }
 
-    public override void OnDestroy()
+    private void OnProjectionStopped()
     {
-        BydLog.D("Service destroying");
-        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
-        try { _serverTask?.Wait(TimeSpan.FromSeconds(3)); } catch (Exception) { /* cancellation */ }
+        if (_projection == null) return;
+        EndProjection();
+        StartInForeground(ForegroundService.TypeConnectedDevice, "جاهز لاتصال الشاشة");
+        CastStatus.Set(CastState.Listening, "توقف التقاط الشاشة — اضغط ابدأ البث للمتابعة");
+    }
 
+    private void EndProjection()
+    {
+        _gate.Clear();
+        _server?.AbortSession();
         _display?.Dispose();
         _display = null;
 
@@ -109,9 +146,23 @@ public class ScreenCastService : Service
             _projection.Dispose();
             _projection = null;
         }
+        _callback = null;
+    }
+
+    public override void OnDestroy()
+    {
+        BydLog.D("Service destroying");
+        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+        try { _serverTask?.Wait(TimeSpan.FromSeconds(3)); } catch (Exception) { /* cancellation */ }
+
+        EndProjection();
+        _nsd?.Dispose();
+        _nsd = null;
+        _consent?.Cancel();
         _cts?.Dispose();
         _cts = null;
         _serverTask = null;
+        _server = null;
 
         CastStatus.Set(CastState.Idle, "متوقف");
         base.OnDestroy();
