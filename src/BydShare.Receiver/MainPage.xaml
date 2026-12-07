@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:BydShare.Receiver.Controls"
+             x:Class="BydShare.Receiver.MainPage"
+             FlowDirection="RightToLeft"
+             BackgroundColor="Black">
+    <Grid x:Name="Root" BackgroundColor="Black">
+
+        <controls:VideoSurface x:Name="Video" HorizontalOptions="Center" VerticalOptions="Center" />
+
+        <!-- Waiting / connect panel -->
+        <Border x:Name="Overlay"
+                Style="{StaticResource Card}"
+                WidthRequest="440"
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                Padding="26">
+            <VerticalStackLayout Spacing="14">
+                <Label Text="BydShare Screen" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
+                <Label x:Name="StatusLabel" Text="بانتظار الجوال…" FontSize="18" TextColor="{StaticResource TextMain}" />
+                <Label Text="عنوان الجوال (IP)" FontSize="13" TextColor="{StaticResource TextMuted}" />
+                <Entry x:Name="HostEntry"
+                       Keyboard="Numeric"
+                       FlowDirection="LeftToRight"
+                       Placeholder="192.168.43.1"
+                       TextColor="{StaticResource TextMain}"
+                       PlaceholderColor="{StaticResource TextMuted}"
+                       FontSize="20" />
+                <Button x:Name="ConnectButton"
+                        Text="اتصال"
+                        FontSize="18"
+                        FontAttributes="Bold"
+                        HeightRequest="52"
+                        CornerRadius="14"
+                        BackgroundColor="{StaticResource Primary}"
+                        TextColor="White"
+                        Clicked="OnConnectClicked" />
+                <Label Text="فعّل الهوتسبوت على الجوال، صِل هذه الشاشة به، ثم ابدأ البث من تطبيق الجوال." FontSize="12" TextColor="{StaticResource TextMuted}" />
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Debug readout (toggle by tapping the top corner) -->
+        <Label x:Name="DebugLabel"
+               IsVisible="False"
+               Margin="110,14,14,0"
+               HorizontalOptions="Start"
+               VerticalOptions="Start"
+               FlowDirection="LeftToRight"
+               FontSize="14"
+               TextColor="{StaticResource Accent}"
+               BackgroundColor="#99000000"
+               Padding="8,4" />
+        <Grid x:Name="DebugTapArea" WidthRequest="96" HeightRequest="96"
+              HorizontalOptions="Start" VerticalOptions="Start" BackgroundColor="Transparent">
+            <Grid.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnDebugTapped" />
+            </Grid.GestureRecognizers>
+        </Grid>
+    </Grid>
+</ContentPage>

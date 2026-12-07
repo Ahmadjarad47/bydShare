@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="BydShare.Sender.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- raad-ui palette: forest green + wheat gold on warm off-white -->
+            <Color x:Key="Primary">#1F4D3A</Color>
+            <Color x:Key="PrimaryDark">#033530</Color>
+            <Color x:Key="Accent">#D9B26F</Color>
+            <Color x:Key="Bg">#F5F4EF</Color>
+            <Color x:Key="Surface">#FFFFFF</Color>
+            <Color x:Key="Border">#E4E0D3</Color>
+            <Color x:Key="TextMain">#1C1F1E</Color>
+            <Color x:Key="TextMuted">#5F6662</Color>
+            <Color x:Key="Danger">#9B2C3A</Color>
+
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+                <Setter Property="Stroke" Value="{StaticResource Border}" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="StrokeShape">
+                    <Setter.Value>
+                        <RoundRectangle CornerRadius="18" />
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Padding" Value="18" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

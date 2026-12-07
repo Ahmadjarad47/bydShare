@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="BydShare.Sender.MainPage"
+             Title="BydShare Phone"
+             FlowDirection="RightToLeft"
+             BackgroundColor="{StaticResource Bg}">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,28,20,28" Spacing="16">
+
+            <Border Padding="22" BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="24" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="BydShare Phone" FontSize="26" FontAttributes="Bold" TextColor="White" />
+                    <Label Text="بث شاشة الجوال إلى شاشة السيارة" FontSize="15" TextColor="{StaticResource Accent}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="الحالة" FontSize="13" TextColor="{StaticResource TextMuted}" />
+                    <Label x:Name="StatusLabel" FontSize="19" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="عنوان الجوال (شبكة الهوتسبوت)" FontSize="13" TextColor="{StaticResource TextMuted}" />
+                    <Label x:Name="AddressLabel" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextMain}"
+                           FlowDirection="LeftToRight" HorizontalTextAlignment="Start" />
+                    <Label x:Name="PortLabel" FontSize="14" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Button x:Name="ToggleButton"
+                    Text="ابدأ البث"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    HeightRequest="56"
+                    CornerRadius="16"
+                    BackgroundColor="{StaticResource Primary}"
+                    TextColor="White"
+                    Clicked="OnToggleClicked" />
+
+            <Label Text="١) فعّل هوتسبوت الجوال وصِل شاشة السيارة به.  ٢) اضغط ابدأ البث ووافق على التقاط الشاشة.  ٣) افتح تطبيق الشاشة على السيارة واضغط اتصال."
+                   FontSize="13" TextColor="{StaticResource TextMuted}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,115 @@
+using Android.Media;
+using Android.Views;
+
+namespace BydShare.Receiver.Mirror;
+
+/// <summary>
+/// Low-latency hardware decoder rendering straight onto a Surface. Output buffers are released immediately
+/// (render = true), with no clock synchronisation.
+/// </summary>
+internal sealed class VideoDecoder : IDisposable
+{
+    private const long InputTimeoutUs = 15_000;
+
+    private readonly MediaCodec _codec;
+    private readonly Thread _outputThread;
+    private volatile bool _stopping;
+    private long _framesRendered;
+
+    public long FramesRendered => Interlocked.Read(ref _framesRendered);
+
+    public VideoDecoder(string mime, int width, int height, Surface surface)
+    {
+        var format = MediaFormat.CreateVideoFormat(mime, width, height);
+        format.SetInteger(MediaFormat.KeyPriority, 0);
+        format.SetInteger(MediaFormat.KeyOperatingRate, short.MaxValue);
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            format.SetInteger(MediaFormat.KeyLowLatency, 1);
+        TrySetVendorLowLatency(format);
+
+        _codec = MediaCodec.CreateDecoderByType(mime)!;
+        try
+        {
+            _codec.Configure(format, surface, null, 0);
+            _codec.Start();
+        }
+        catch
+        {
+            _codec.Release();
+            throw;
+        }
+        BydLog.D($"Decoder {_codec.Name} {mime} {width}x{height}");
+
+        _outputThread = new Thread(OutputLoop) { IsBackground = true, Name = "BydShare.DecoderOutput" };
+        _outputThread.Start();
+    }
+
+    private static void TrySetVendorLowLatency(MediaFormat format)
+    {
+        // Vendor-specific hints; harmless if the codec does not know them.
+        foreach (var key in new[] { "vendor.low-latency.enable", "vendor.qti-ext-dec-low-latency.enable", "vendor.rtc-ext-dec-low-latency.enable" })
+        {
+            try { format.SetInteger(key, 1); }
+            catch (Exception ex) { BydLog.W($"Vendor key {key} rejected: {ex.Message}"); }
+        }
+    }
+
+    /// <summary>Queues one access unit. Returns false if it had to be dropped (no free input buffer).</summary>
+    public bool Feed(byte[] data, int length, long ptsUs, bool isCodecConfig, bool isKeyFrame)
+    {
+        if (_stopping) return false;
+        try
+        {
+            int index = _codec.DequeueInputBuffer(InputTimeoutUs);
+            if (index < 0) return false;
+
+            using var input = _codec.GetInputBuffer(index)!;
+            if (length > input.Capacity())
+            {
+                _codec.QueueInputBuffer(index, 0, 0, ptsUs, 0);
+                return false;
+            }
+            input.Clear();
+            input.Put(data, 0, length);
+
+            var flags = MediaCodecBufferFlags.None;
+            if (isCodecConfig) flags |= MediaCodecBufferFlags.CodecConfig;
+            if (isKeyFrame) flags |= MediaCodecBufferFlags.KeyFrame;
+            _codec.QueueInputBuffer(index, 0, length, ptsUs, flags);
+            return true;
+        }
+        catch (Exception ex) when (ex is Java.Lang.IllegalStateException or Java.Lang.IllegalArgumentException)
+        {
+            BydLog.W($"Feed failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    private void OutputLoop()
+    {
+        using var info = new MediaCodec.BufferInfo();
+        try
+        {
+            while (!_stopping)
+            {
+                int index = _codec.DequeueOutputBuffer(info, 10_000);
+                if (index < 0) continue;
+                _codec.ReleaseOutputBuffer(index, true);
+                Interlocked.Increment(ref _framesRendered);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_stopping) BydLog.E("Decoder output loop failed", ex);
+        }
+    }
+
+    public void Dispose()
+    {
+        _stopping = true;
+        _outputThread.Join(1000);
+        try { _codec.Stop(); } catch (Exception ex) { BydLog.W($"Decoder stop failed: {ex.Message}"); }
+        _codec.Release();
+        _codec.Dispose();
+    }
+}
