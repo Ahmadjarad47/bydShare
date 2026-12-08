@@ -289,7 +289,7 @@ describe('MirrorSession', () => {
       session.start();
       expect(session.status().headline).toBe('جارٍ الاتصال بالجوال…');
       factory.sockets[0].open();
-      expect(session.status().headline).toBe('تم الاتصال بالجوال');
+      expect(session.status().headline).toBe('بانتظار موافقة الجوال — اضغط الإشعار على الجوال');
       factory.sockets[0].receivePacket(PacketType.Config, 0, 0, configPayload);
       expect(session.status().tone).toBe('ok');
     });

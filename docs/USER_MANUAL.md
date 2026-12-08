@@ -107,8 +107,9 @@ Do these once:
 
 - [ ] **Hotspot:** turn it on in the phone settings (set a **password** on it).
 - [ ] **Notifications:** allow them when asked. They carry the "tap to start casting" prompt. If a red card in the app says notifications are off, tap **Enable notifications**.
-- [ ] **Touch control:** tap **Open Accessibility settings** and enable the **BydShare** service. (It only performs touch, buttons and text input.)
+- [ ] **Touch control:** tap **Open Accessibility settings** and enable the **BydShare** service. (It only performs touch, buttons and text input.) **On Android 13+** the service may be greyed out because the app was sideloaded from an APK: tap **Open App info** → ⋮ (top of the screen) → **Allow restricted settings**, then go back and enable the service.
 - [ ] **Display over other apps:** in the app's **Settings** tap **Allow display over other apps** and enable it. Needed for "Force landscape", "Keep phone awake", and launching apps from the dock while the phone is in the background.
+- [ ] **Capture prompt (Android 14+):** choose **entire screen** if the system offers "share one app" (BydShare asks for the entire screen by default).
 - [ ] **Audio (optional):** allow the recording permission when asked.
 - [ ] **Battery:** exclude BydShare from battery saver / battery optimisation in system settings so Android does not kill the service.
 
@@ -163,7 +164,7 @@ Other ways to start casting: the **Start casting** button in the app, or the **B
 
 ### b) Car screen: BydShare Screen app
 
-**Waiting screen:** the app logo, one status line ("Waiting for the phone…" / "Connected, waiting for the phone to approve casting…") and three short steps. You do not have to enter anything. The **Settings** button opens:
+**Waiting screen:** the app logo, one status line ("Waiting for the phone…" / "Waiting for the phone's approval: tap the notification on the phone") and three short steps. You do not have to enter anything. The **Settings** button opens:
 
 - **Phone address (manual)** (IP or IP:port) and **Connect**: for the rare cases where automatic connection does not work.
 - **Auto**: return to automatic connection.
@@ -251,6 +252,8 @@ The phone generates its own **self-signed security certificate**, so the browser
 | **Stutter or delay** | Weak network; high quality; phone far away or enclosed | Move the phone closer, choose "Auto" or "Saver", disconnect other hotspot devices, use the native screen app instead of the web |
 | **No sound** | Audio off on one side; recording permission missing; the app blocks capture; web: "Play audio" not tapped | Enable audio on both phone and screen, grant the permission, tap "Play audio" on web. Navigation voice cannot be captured: use car Bluetooth |
 | **Touch does not work** | Accessibility service not enabled | Enable the BydShare service from "Touch control" in the phone app. Re-enable it if the system stopped it (battery saver) |
+| **Accessibility service greyed out / "restricted setting"** (Android 13+, sideloaded APK) | Android blocks sensitive settings for apps installed outside a store | In the phone app tap **Open App info** → tap **⋮** (top corner) → **Allow restricted settings** → go back and enable the BydShare service |
+| **Only "share one app" is offered** | Recent Android versions suggest sharing a single app | Pick **entire screen** in the capture prompt; BydShare requests it by default on Android 14+ |
 | **A DRM app is black** | System restriction to protect content | No fix: this is intended by the protected app |
 | **No "tap to start" notification** | Notification permission denied (Android 13+); battery optimisation | Tap **Enable notifications** in the phone app; exclude BydShare from battery optimisation. Or start casting from the button or the Quick Settings tile |
 | **The car kills the app / it does not start at boot** | DiLink background restrictions | Add BydShare Screen to the autostart/whitelist, enable "Allow auto start at boot", or open it manually |

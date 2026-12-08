@@ -45,8 +45,8 @@ export function describeStatus(s: StatusInput): StatusView {
   switch (s.link) {
     case 'open':
       return {
-        headline: 'تم الاتصال بالجوال',
-        detail: 'اضغط الإشعار على الجوال لبدء البث',
+        headline: 'بانتظار موافقة الجوال — اضغط الإشعار على الجوال',
+        detail: 'وافق على التقاط الشاشة لبدء البث',
         busy: true,
         tone: 'info',
         canRetry: false,

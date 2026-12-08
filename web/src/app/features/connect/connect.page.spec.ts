@@ -43,8 +43,8 @@ describe('ConnectPage', () => {
   describe('connected, waiting for the phone to start casting', () => {
     it('tells the user the one thing to do', async () => {
       const el = await render({ link: 'open' });
-      expect(el.querySelector('.headline')?.textContent).toContain('تم الاتصال بالجوال');
-      expect(el.querySelector('.detail')?.textContent).toContain('الإشعار');
+      expect(el.querySelector('.headline')?.textContent).toContain('بانتظار موافقة الجوال — اضغط الإشعار على الجوال');
+      expect(el.querySelector('.detail')?.textContent).toContain('التقاط الشاشة');
       expect(el.querySelector('mat-progress-spinner')).not.toBeNull();
       expect(el.querySelector('.retry')).toBeNull();
     });

@@ -74,8 +74,8 @@ describe('describeStatus', () => {
 
   it('open without config: tells the user to tap the phone notification', () => {
     const s = describeStatus({ ...base, link: 'open' });
-    expect(s.headline).toBe('تم الاتصال بالجوال');
-    expect(s.detail).toContain('الإشعار');
+    expect(s.headline).toBe('بانتظار موافقة الجوال — اضغط الإشعار على الجوال');
+    expect(s.detail).toContain('التقاط الشاشة');
     expect(s.busy).toBe(true);
   });
 

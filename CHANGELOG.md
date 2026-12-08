@@ -2,9 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/) (0.x: the protocol and settings may change).
 
+## [Unreleased]
+
+### Fixed / changed (real-device feedback and audit)
+
+- Android 14+: the capture prompt now asks for the entire screen by default; captured-content resize is handled like a rotation.
+- Web: IBM Plex Sans Arabic (OFL) is bundled, so no Google Fonts request is made; clearer "waiting for the phone's approval" status.
+- A failing touch / key / text / launch command no longer ends the streaming session; the gesture injector recovers from dispatch errors.
+- Screen app: boot receiver no longer exported, full-screen-intent fallback notification where background starts are blocked, Android 16 large-screen orientation opt-out, hotspot network binding, no activity-bound services.
+- Phone app: edge-to-edge safe areas, "restricted settings" guidance for the accessibility service, non-blocking service shutdown, Quick Settings tile updates on the main thread.
+
 ## [0.1.0] - 2026-12-08
 
-First public, **early release**. Built and covered by automated tests (59 protocol, 172 core, 248 web); **not yet validated on real phones or car screens**.
+First public, **early release**. Built and covered by automated tests (59 protocol, 178 core, 248 web); **not yet validated on real phones or car screens**.
 
 ### Added
 
