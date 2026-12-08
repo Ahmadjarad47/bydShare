@@ -2,14 +2,17 @@ namespace BydShare.Sender;
 
 public partial class App : Application
 {
-    private readonly MainPage _mainPage;
+    private readonly IServiceProvider _services;
 
-    public App(MainPage mainPage)
+    // The page is resolved lazily in CreateWindow: resolving it in the constructor would build it
+    // before InitializeComponent loads the app resources it references (StaticResource crash).
+    public App(IServiceProvider services)
     {
         InitializeComponent();
         UserAppTheme = AppTheme.Light;
-        _mainPage = mainPage;
+        _services = services;
     }
 
-    protected override Window CreateWindow(IActivationState? activationState) => new(_mainPage);
+    protected override Window CreateWindow(IActivationState? activationState) =>
+        new(_services.GetRequiredService<MainPage>());
 }

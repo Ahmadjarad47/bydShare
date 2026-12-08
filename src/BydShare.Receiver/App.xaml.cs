@@ -2,17 +2,20 @@ namespace BydShare.Receiver;
 
 public partial class App : Application
 {
-    private readonly MainPage _mainPage;
+    private readonly IServiceProvider _services;
 
-    public App(MainPage mainPage)
+    // The page is resolved lazily in CreateWindow, after InitializeComponent and ApplyPalette have
+    // populated the resources it references; resolving it in the constructor crashes at startup.
+    public App(IServiceProvider services)
     {
         InitializeComponent();
-        _mainPage = mainPage;
+        _services = services;
         ApplyPalette();
         RequestedThemeChanged += (_, _) => MainThread.BeginInvokeOnMainThread(ApplyPalette);
     }
 
-    protected override Window CreateWindow(IActivationState? activationState) => new(_mainPage);
+    protected override Window CreateWindow(IActivationState? activationState) =>
+        new(_services.GetRequiredService<MainPage>());
 
     /// <summary>Night mode: follow the system theme using the raad-ui dark tokens.</summary>
     private void ApplyPalette()
