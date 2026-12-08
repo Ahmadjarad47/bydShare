@@ -123,6 +123,10 @@ public class MainActivity : MauiAppCompatActivity
     private void LaunchProjectionConsent()
     {
         var manager = (MediaProjectionManager)GetSystemService(MediaProjectionService)!;
-        StartActivityForResult(manager.CreateScreenCaptureIntent(), ProjectionRequestCode);
+        // Android 14+ defaults the dialog to "share one app"; request the whole default display instead.
+        var intent = OperatingSystem.IsAndroidVersionAtLeast(34)
+            ? manager.CreateScreenCaptureIntent(MediaProjectionConfig.CreateConfigForDefaultDisplay())
+            : manager.CreateScreenCaptureIntent();
+        StartActivityForResult(intent, ProjectionRequestCode);
     }
 }

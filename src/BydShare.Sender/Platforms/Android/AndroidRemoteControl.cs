@@ -39,7 +39,15 @@ internal sealed class AndroidRemoteControl : IRemoteControl
 
     public void AdjustVolume(bool up)
     {
-        var audio = (AudioManager)AppContext.GetSystemService(Context.AudioService)!;
-        audio.AdjustStreamVolume(Android.Media.Stream.Music, up ? Adjust.Raise : Adjust.Lower, VolumeNotificationFlags.ShowUi);
+        try
+        {
+            var audio = (AudioManager)AppContext.GetSystemService(Context.AudioService)!;
+            audio.AdjustStreamVolume(Android.Media.Stream.Music, up ? Adjust.Raise : Adjust.Lower, VolumeNotificationFlags.ShowUi);
+        }
+        catch (Exception ex)
+        {
+            // e.g. Do Not Disturb can refuse volume changes
+            BydLog.W($"Volume change failed: {ex.Message}");
+        }
     }
 }

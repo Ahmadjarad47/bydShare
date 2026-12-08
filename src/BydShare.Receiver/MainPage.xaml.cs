@@ -27,7 +27,11 @@ public partial class MainPage : ContentPage
     private DisplayMode _mode = ReceiverSettings.DisplayMode;
     private bool _loadingSettings;
 
-    private static Context AppContext => Platform.CurrentActivity ?? Android.App.Application.Context;
+    /// <summary>Long-lived services (network, NSD) use the application context so they do not pin the activity.</summary>
+    private static Context AppContext => Android.App.Application.Context;
+
+    /// <summary>Display metrics prefer the activity (its window) when there is one.</summary>
+    private static Context ScreenContext => Platform.CurrentActivity ?? Android.App.Application.Context;
 
     public MainPage()
     {
@@ -41,20 +45,26 @@ public partial class MainPage : ContentPage
         DisplayModePicker.SelectedIndex = Array.FindIndex(DisplayModes, m => m.Mode == _mode);
         _loadingSettings = false;
 
-        _client = new MirrorClient(Video, () => ScreenInfo.Get(AppContext));
+        _client = new MirrorClient(Video, () => ScreenInfo.Get(ScreenContext));
         _client.StateChanged += (state, message) => MainThread.BeginInvokeOnMainThread(() => OnState(state, message));
         _client.VideoSizeChanged += (w, h) => MainThread.BeginInvokeOnMainThread(() => SetVideoSize(w, h));
         _client.StatsUpdated += s => MainThread.BeginInvokeOnMainThread(() => ShowStats(s));
         _client.AppsAvailable += apps => MainThread.BeginInvokeOnMainThread(() => BuildDock(apps));
 
         Video.TouchReceived += OnVideoTouch;
-        Root.SizeChanged += (_, _) => UpdateVideoLayout();
+        Root.SizeChanged += (_, _) =>
+        {
+            UpdateVideoLayout();
+            // Also fine in portrait (large screens may ignore landscape): keep the card inside the page.
+            if (Root.Width > 0) Overlay.WidthRequest = Math.Min(480, Math.Max(240, Root.Width - 48));
+        };
         UpdateVideoLayout();
 
         _network = new NetworkWatcher(AppContext);
         _network.WifiChanged += () => _client.WakeUp();
 
         Loaded += (_, _) => StartAuto();
+        Unloaded += (_, _) => _network.Dispose();
     }
 
     // ---- connection modes ----

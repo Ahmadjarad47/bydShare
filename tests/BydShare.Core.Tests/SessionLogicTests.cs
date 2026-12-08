@@ -182,3 +182,16 @@ public class ExponentialAverageTests
         Assert.InRange(avg.Value, 7.99, 8.0);
     }
 }
+
+public class BootLaunchPolicyTests
+{
+    [Theory]
+    [InlineData(24, false, false)] // Android 7: background starts are allowed
+    [InlineData(28, false, false)]
+    [InlineData(29, false, true)]  // Android 10+: blocked without the overlay permission
+    [InlineData(36, false, true)]
+    [InlineData(29, true, false)]  // overlay permission exempts the app
+    [InlineData(36, true, false)]
+    public void FallbackNotification_OnlyWhenTheStartMayBeBlocked(int sdk, bool overlay, bool expected) =>
+        Assert.Equal(expected, BootLaunchPolicy.ShouldPostFallbackNotification(sdk, overlay));
+}

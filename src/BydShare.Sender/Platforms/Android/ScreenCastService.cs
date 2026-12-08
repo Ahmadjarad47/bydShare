@@ -137,7 +137,7 @@ public class ScreenCastService : Service
                       ?? throw new InvalidOperationException("GetMediaProjection returned null");
 
         // Callback must be registered before createVirtualDisplay (Android 14+).
-        _callback = new ProjectionCallback(() => _main.Post(OnProjectionStopped));
+        _callback = new ProjectionCallback(() => _main.Post(OnProjectionStopped), () => _screenWatcher?.Trigger());
         _projection.RegisterCallback(_callback, _main);
 
         _display = VirtualDisplayHost.Create(_projection, ScreenMetrics.Get(this));
@@ -206,35 +206,85 @@ public class ScreenCastService : Service
         _callback = null;
     }
 
+    /// <summary>
+    /// Runs on the main thread, so it only does the quick, main-thread-bound work (cancel, overlay removal, status)
+    /// and hands everything that can block (waiting for the server loop, releasing codecs / display / projection)
+    /// to a background task.
+    /// </summary>
     public override void OnDestroy()
     {
         BydLog.D("Service destroying");
-        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
-        try { _serverTask?.Wait(TimeSpan.FromSeconds(3)); } catch (Exception) { /* cancellation */ }
+        var cts = _cts;
+        var serverTask = _serverTask;
+        var display = _display;
+        var projection = _projection;
+        var callback = _callback;
+        var nsd = _nsd;
+        var watcher = _screenWatcher;
+        var wakeLock = _wakeLock;
 
-        EndProjection();
-        _wakeLock?.Dispose();
-        _wakeLock = null;
-        _screenWatcher?.Dispose();
-        _screenWatcher = null;
-        _nsd?.Dispose();
-        _nsd = null;
+        try { cts?.Cancel(); } catch (ObjectDisposedException) { }
+        _idleTimer?.Dispose();
+        _idleTimer = null;
+        _watchdog?.Disarm();
+        _gate.Clear();
+        _server?.AbortSession();
+        _overlay?.Dispose(); // WindowManager views must be removed on the main thread
+        _overlay = null;
         _consent?.Cancel();
-        _cts?.Dispose();
+
         _cts = null;
         _serverTask = null;
         _server = null;
+        _display = null;
+        _projection = null;
+        _callback = null;
+        _nsd = null;
+        _screenWatcher = null;
+        _wakeLock = null;
 
         CastStatus.Set(CastState.Idle, "متوقف");
         base.OnDestroy();
+
+        _ = Task.Run(() =>
+        {
+            try { serverTask?.Wait(TimeSpan.FromSeconds(3)); } catch (Exception) { /* cancellation */ }
+            try { wakeLock?.Dispose(); } catch (Exception ex) { BydLog.W($"Wake lock release failed: {ex.Message}"); }
+            try { display?.Dispose(); } catch (Exception ex) { BydLog.W($"Display release failed: {ex.Message}"); }
+            try
+            {
+                if (projection != null)
+                {
+                    if (callback != null) projection.UnregisterCallback(callback);
+                    projection.Stop();
+                    projection.Dispose();
+                }
+            }
+            catch (Exception ex) { BydLog.W($"Projection release failed: {ex.Message}"); }
+            try { nsd?.Dispose(); } catch (Exception ex) { BydLog.W($"NSD cleanup failed: {ex.Message}"); }
+            try { watcher?.Dispose(); } catch (Exception ex) { BydLog.W($"Watcher cleanup failed: {ex.Message}"); }
+            try { cts?.Dispose(); } catch (Exception) { }
+        });
     }
 
-    private sealed class ProjectionCallback(Action onStop) : MediaProjection.Callback
+    private sealed class ProjectionCallback(Action onStop, Action onContentResized) : MediaProjection.Callback
     {
         public override void OnStop()
         {
             BydLog.D("MediaProjection stopped by the system/user");
             onStop();
         }
+
+        // Android 14+: the captured content changed size (e.g. rotation): re-plan the encode size like a rotation.
+        [System.Runtime.Versioning.SupportedOSPlatform("android34.0")]
+        public override void OnCapturedContentResize(int width, int height)
+        {
+            BydLog.D($"Captured content resized to {width}x{height}");
+            onContentResized();
+        }
+
+        [System.Runtime.Versioning.SupportedOSPlatform("android34.0")]
+        public override void OnCapturedContentVisibilityChanged(bool isVisible) =>
+            BydLog.D($"Captured content visible: {isVisible}");
     }
 }

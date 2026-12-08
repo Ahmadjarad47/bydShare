@@ -149,7 +149,7 @@ public sealed class MirrorClient : IDisposable
         var hello = new HelloPayload(ProtocolConstants.ProtocolVersion, screen.Width, screen.Height, screen.DensityDpi,
             _codecs, ReceiverSettings.AudioEnabled);
         await writer.WriteAsync(PacketType.Hello, hello.Serialize(), ct).ConfigureAwait(false);
-        SetState(ConnectionState.Connecting, "تم الاتصال — بانتظار موافقة الجوال على البث…");
+        SetState(ConnectionState.Connecting, "بانتظار موافقة الجوال — اضغط الإشعار على الجوال");
 
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pingTask = Task.Run(() => PingLoopAsync(writer, sessionCts.Token), CancellationToken.None);

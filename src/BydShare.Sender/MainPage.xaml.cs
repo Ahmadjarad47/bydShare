@@ -53,6 +53,8 @@ public partial class MainPage : ContentPage
 
     private void OnAccessibilityClicked(object? sender, EventArgs e) => _cast.OpenAccessibilitySettings();
 
+    private void OnAppInfoClicked(object? sender, EventArgs e) => _cast.OpenAppInfo();
+
     private void OnAudioToggled(object? sender, ToggledEventArgs e)
     {
         if (!_refreshing) _cast.AudioEnabled = e.Value;
@@ -114,6 +116,8 @@ public partial class MainPage : ContentPage
             bool accessibility = _cast.IsAccessibilityEnabled;
             AccessibilityLabel.Text = accessibility ? "مفعّل — يمكن التحكم من الشاشة" : "غير مفعّل — فعّل خدمة BydShare";
             AccessibilityButton.IsVisible = !accessibility;
+            RestrictedHint.IsVisible = !accessibility;
+            AppInfoButton.IsVisible = !accessibility;
 
             AudioSwitch.IsToggled = _cast.AudioEnabled;
             ListenSwitch.IsToggled = _cast.ListenOnLaunch;

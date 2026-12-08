@@ -118,3 +118,16 @@ public sealed class ExponentialAverage(double alpha = 0.2)
         Value = 0;
     }
 }
+
+public static class BootLaunchPolicy
+{
+    public const int BackgroundActivityRestrictionSdk = 29; // Android 10
+
+    /// <summary>
+    /// From Android 10 an app may not start an activity from the background (a boot broadcast) unless it holds the
+    /// "display over other apps" permission. Without it the start can be silently blocked, so a full-screen-intent
+    /// notification is posted as a fallback the user can tap.
+    /// </summary>
+    public static bool ShouldPostFallbackNotification(int sdkInt, bool canDrawOverlays) =>
+        sdkInt >= BackgroundActivityRestrictionSdk && !canDrawOverlays;
+}

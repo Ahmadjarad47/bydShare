@@ -23,6 +23,9 @@ public class MainActivity : MauiAppCompatActivity
             Window.Attributes = attrs;
         }
         EnterImmersive();
+        // Needed for the boot fallback notification ("BydShare ready, tap to open") on Android 13+.
+        if (OperatingSystem.IsAndroidVersionAtLeast(33) && CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Permission.Granted)
+            RequestPermissions([Android.Manifest.Permission.PostNotifications], 4401);
     }
 
     public override void OnWindowFocusChanged(bool hasFocus)

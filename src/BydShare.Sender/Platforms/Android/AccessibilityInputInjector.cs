@@ -79,10 +79,18 @@ public sealed class AccessibilityInputInjector : IInputInjector
         var command = _builder.Next(NowMs);
         if (command == null) return;
 
-        var gesture = Build(command);
-        _inFlight = true;
-        if (!_service.DispatchGesture(gesture, new ResultCallback(this), _handler))
+        try
         {
+            var gesture = Build(command);
+            _inFlight = true;
+            if (_service.DispatchGesture(gesture, new ResultCallback(this), _handler)) return;
+            _inFlight = false;
+            ResetState();
+        }
+        catch (Exception ex)
+        {
+            // e.g. a stroke the system rejects: never leave the injector stuck "in flight"
+            BydLog.W($"Gesture dispatch failed: {ex.Message}");
             _inFlight = false;
             ResetState();
         }

@@ -40,6 +40,14 @@ public sealed class AndroidCastController : ICastController
         Android.App.Application.Context.StartActivity(intent);
     }
 
+    public void OpenAppInfo()
+    {
+        var context = Android.App.Application.Context;
+        var intent = new Intent(Settings.ActionApplicationDetailsSettings, Android.Net.Uri.Parse("package:" + context.PackageName))
+            .AddFlags(ActivityFlags.NewTask);
+        context.StartActivity(intent);
+    }
+
     public bool AudioEnabled
     {
         get => AppSettings.AudioEnabled;

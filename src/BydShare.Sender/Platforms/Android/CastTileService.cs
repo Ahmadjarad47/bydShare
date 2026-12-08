@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Content;
 using Android.Graphics.Drawables;
+using Android.OS;
 using Android.Service.QuickSettings;
 
 namespace BydShare.Sender.Cast;
@@ -11,16 +12,18 @@ namespace BydShare.Sender.Cast;
 [IntentFilter(["android.service.quicksettings.action.QS_TILE"])]
 public class CastTileService : TileService
 {
+    private readonly Handler _main = new(Looper.MainLooper!);
+
     public override void OnStartListening()
     {
         base.OnStartListening();
-        CastStatus.Changed += UpdateTile;
+        CastStatus.Changed += OnStatusChanged;
         UpdateTile();
     }
 
     public override void OnStopListening()
     {
-        CastStatus.Changed -= UpdateTile;
+        CastStatus.Changed -= OnStatusChanged;
         base.OnStopListening();
     }
 
@@ -48,6 +51,9 @@ public class CastTileService : TileService
 #pragma warning restore CA1422
         }
     }
+
+    // CastStatus changes arrive from background threads; Tile APIs belong on the main looper.
+    private void OnStatusChanged() => _main.Post(UpdateTile);
 
     private void UpdateTile()
     {

@@ -23,6 +23,13 @@ internal sealed class ScreenChangeWatcher : Java.Lang.Object, DisplayManager.IDi
         _displays.RegisterDisplayListener(this, _handler);
     }
 
+    /// <summary>Fires <see cref="Changed"/> (debounced) without a display event, e.g. when the captured content resized.</summary>
+    public void Trigger()
+    {
+        _handler.RemoveCallbacks(_fire);
+        _handler.PostDelayed(_fire, DebounceMs);
+    }
+
     public void OnDisplayAdded(int displayId) { }
 
     public void OnDisplayRemoved(int displayId) { }

@@ -23,6 +23,9 @@ public interface ICastController
     bool IsAccessibilityEnabled { get; }
     void OpenAccessibilitySettings();
 
+    /// <summary>Opens this app's system "App info" page (where "Allow restricted settings" lives for sideloaded apps).</summary>
+    void OpenAppInfo();
+
     bool AudioEnabled { get; set; }
     bool ListenOnLaunch { get; set; }
 

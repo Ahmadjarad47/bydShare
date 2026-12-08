@@ -4,6 +4,7 @@
              x:Class="BydShare.Sender.MainPage"
              Title="BydShare Phone"
              FlowDirection="RightToLeft"
+             SafeAreaEdges="Container"
              BackgroundColor="{StaticResource Bg}">
     <ScrollView>
         <VerticalStackLayout Padding="20,28,20,28" Spacing="16">
@@ -66,6 +67,16 @@
                             BackgroundColor="{StaticResource Accent}"
                             TextColor="{StaticResource TextMain}"
                             Clicked="OnAccessibilityClicked" />
+                    <Label x:Name="RestrictedHint"
+                           Text="إن كانت الخدمة رمادية أو ظهرت رسالة «إعداد مقيَّد» (تطبيق مثبَّت من ملف APK): افتح معلومات التطبيق ← اضغط ⋮ (أعلى الشاشة) ← «السماح بالإعدادات المقيدة» ← ارجع وفعّل الخدمة."
+                           FontSize="12" TextColor="{StaticResource TextMuted}" />
+                    <Button x:Name="AppInfoButton"
+                            Text="فتح معلومات التطبيق"
+                            HeightRequest="56"
+                            CornerRadius="12"
+                            BackgroundColor="{StaticResource Border}"
+                            TextColor="{StaticResource TextMain}"
+                            Clicked="OnAppInfoClicked" />
                 </VerticalStackLayout>
             </Border>
 

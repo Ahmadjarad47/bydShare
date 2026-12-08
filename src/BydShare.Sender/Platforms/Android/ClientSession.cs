@@ -184,16 +184,16 @@ internal sealed class ClientSession
                             packet.Buffer.AsMemory(0, packet.Length), idle.Token).ConfigureAwait(false);
                         break;
                     case PacketType.Touch:
-                        _input.OnTouch(TouchPayload.Parse(packet.Payload));
+                        Guard("touch", () => _input.OnTouch(TouchPayload.Parse(packet.Payload)));
                         break;
                     case PacketType.Key:
-                        HandleKey(KeyPayload.Parse(packet.Payload));
+                        Guard("key", () => HandleKey(KeyPayload.Parse(packet.Payload)));
                         break;
                     case PacketType.Text:
-                        _input.OnText(TextPayload.Parse(packet.Payload));
+                        Guard("text", () => _input.OnText(TextPayload.Parse(packet.Payload)));
                         break;
                     case PacketType.LaunchApp:
-                        _remote.LaunchApp(LaunchAppPayload.Parse(packet.Payload).Package);
+                        Guard("launch", () => _remote.LaunchApp(LaunchAppPayload.Parse(packet.Payload).Package));
                         break;
                     case PacketType.Bye:
                         return;
@@ -206,6 +206,19 @@ internal sealed class ClientSession
         catch (OperationCanceledException) when (idle.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             // idle timeout: just end the session
+        }
+    }
+
+    /// <summary>
+    /// Runs a remote command (touch, key, text, launch). A malformed packet or a failing injection must never end
+    /// the whole streaming session, so exceptions are logged and the loop carries on.
+    /// </summary>
+    private static void Guard(string what, Action action)
+    {
+        try { action(); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            BydLog.W($"Remote {what} command failed: {ex.Message}");
         }
     }
 
