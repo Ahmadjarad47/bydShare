@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="BydShare">
+  <title>BydShare mark</title>
+  <style>
+    .phone { fill: #054239; }
+    .screen { fill: none; stroke: #054239; }
+    .arc { fill: none; stroke: #B9A779; }
+    .base { stroke: #054239; }
+    @media (prefers-color-scheme: dark) {
+      .phone { fill: #F7F6F1; }
+      .screen { stroke: #F7F6F1; }
+      .arc { stroke: #D9B26F; }
+      .base { stroke: #F7F6F1; }
+    }
+  </style>
+  <!-- phone -->
+  <rect class="phone" x="48" y="170" width="96" height="172" rx="22"/>
+  <!-- signal arcs from the phone to the screen -->
+  <g class="arc" stroke-width="16" stroke-linecap="round">
+    <path d="M196 224a46 46 0 0 1 0 64"/>
+    <path d="M220 200a82 82 0 0 1 0 112"/>
+  </g>
+  <!-- car screen -->
+  <rect class="screen" x="282" y="176" width="186" height="136" rx="26" stroke-width="18"/>
+  <path class="base" d="M340 350h70" stroke-width="18" stroke-linecap="round"/>
+</svg>

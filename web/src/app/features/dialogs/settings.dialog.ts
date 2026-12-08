@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { DisplayMode } from '../../core/display/display-mode';
+import { RESOLUTION_LABELS, RESOLUTION_MODES, ResolutionMode } from '../../core/session/resolution';
 import { MirrorSession } from '../../core/session/mirror-session';
 import { SettingsService } from '../../core/settings/settings.service';
 
@@ -17,6 +18,21 @@ import { SettingsService } from '../../core/settings/settings.service';
   template: `
     <h2 mat-dialog-title>الإعدادات</h2>
     <mat-dialog-content>
+      <section>
+        <div class="label">الدقة</div>
+        <mat-button-toggle-group
+          aria-label="الدقة"
+          hideSingleSelectionIndicator
+          [value]="settings.resolution()"
+          (change)="setResolution($event.value)"
+        >
+          @for (mode of resolutions; track mode.value) {
+            <mat-button-toggle class="big-toggle" [value]="mode.value">{{ mode.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <div class="hint">الأصلية = أعلى جودة (تحتاج شبكة وشاشة أسرع). التغيير يُطبَّق فوراً.</div>
+      </section>
+
       <section>
         <div class="label">وضع العرض</div>
         <mat-button-toggle-group
@@ -56,6 +72,7 @@ import { SettingsService } from '../../core/settings/settings.service';
   styles: `
     section { margin-block: 20px; }
     .label { margin-bottom: 8px; color: var(--mat-sys-on-surface-variant); }
+    .hint { margin-top: 6px; font-size: 12px; color: var(--mat-sys-on-surface-variant); }
     .full { width: 100%; }
     .advanced summary { cursor: pointer; padding-block: 12px; min-height: 48px; }
     .big-toggle { min-width: 96px; }
@@ -70,6 +87,15 @@ export class SettingsDialog {
     { value: 'fill', label: 'ملء' },
     { value: 'stretch', label: 'تمدد' },
   ];
+
+  protected readonly resolutions = RESOLUTION_MODES.map((value) => ({ value, label: RESOLUTION_LABELS[value] }));
+
+  /** Reconnects so the phone re-plans the picture size; the capture approval on the phone stays valid. */
+  protected setResolution(mode: ResolutionMode): void {
+    if (mode === this.settings.resolution()) return;
+    this.settings.setResolution(mode);
+    this.session.restart();
+  }
 
   protected applyHost(value: string): void {
     this.settings.setHost(value);

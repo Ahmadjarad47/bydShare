@@ -21,13 +21,14 @@
 
 .stats {
   position: absolute;
-  inset-block-start: 8px;
-  inset-inline-start: 8px;
-  padding: 4px 10px;
-  border-radius: 8px;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
   background: var(--byd-scrim);
-  color: var(--byd-accent);
-  font-size: 14px;
+  color: var(--byd-hero-accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
@@ -54,22 +55,56 @@
   gap: 12px;
   padding-inline: 12px;
   opacity: 0;
+  transform: translateY(8px);
   pointer-events: none;
-  transition: opacity var(--byd-fade) ease;
+  transition: opacity var(--byd-fade) var(--byd-ease), transform var(--byd-fade) var(--byd-ease);
 
   &.visible {
     opacity: 1;
+    transform: none;
     pointer-events: auto;
   }
 }
 
-.row {
+// floating rounded pill (cheap on weak car browsers: no blur, no shadows animation)
+.pill {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  padding: 10px;
-  border-radius: 28px;
-  background: var(--byd-scrim);
-  backdrop-filter: none; // keep it cheap on weak car browsers
+  gap: 4px;
+  padding: 8px;
+  border-radius: 36px;
+  background: var(--byd-pill);
+  color: var(--byd-on-hero);
+}
+
+.dock {
+  gap: 8px;
+  border-radius: 30px;
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 72px;
+  min-height: 68px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 150ms var(--byd-ease);
+
+  &:active { background: rgb(255 255 255 / 0.16); }
+  &:focus-visible { outline: 3px solid var(--byd-hero-accent); outline-offset: -3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome, .tool { transition: none; }
 }

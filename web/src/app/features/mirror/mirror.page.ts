@@ -2,7 +2,6 @@ import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, computed, inject, signal, viewChild,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { ResolvedApp } from '../../core/apps/app-catalog';
 import { AudioPlayer } from '../../core/audio/audio-player';
@@ -12,6 +11,7 @@ import { KeyCode } from '../../core/protocol/payloads';
 import { MirrorSession } from '../../core/session/mirror-session';
 import { SettingsService } from '../../core/settings/settings.service';
 import { VideoPipeline } from '../../core/video/video-pipeline';
+import { AppIcon } from '../../shared/app-icon';
 import { SettingsDialog } from '../dialogs/settings.dialog';
 import { TextDialog } from '../dialogs/text.dialog';
 
@@ -25,7 +25,7 @@ const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 };
 @Component({
   selector: 'app-mirror-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule],
+  imports: [AppIcon],
   templateUrl: './mirror.page.html',
   styleUrl: './mirror.page.scss',
 })

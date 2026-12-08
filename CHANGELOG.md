@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **New logo, splash screens and UI** across the phone app, the screen app and the web receiver (raad-ui design system, IBM Plex Sans Arabic bundled for the apps, vector line icons, light/dark themes).
+- **Resolution setting** (Auto / 720p / 1080p / Native) on both receivers; the initial bitrate scales with the picture size.
+
 ### Fixed / changed (real-device feedback and audit)
 
 - Android 14+: the capture prompt now asks for the entire screen by default; captured-content resize is handled like a rotation.
@@ -14,7 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [0.1.0] - 2026-12-08
 
-First public, **early release**. Built and covered by automated tests (59 protocol, 178 core, 248 web); **not yet validated on real phones or car screens**.
+First public, **early release**. Built and covered by automated tests (59 protocol, 236 core, 266 web); **not yet validated on real phones or car screens**.
 
 ### Added
 

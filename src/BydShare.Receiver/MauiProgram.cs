@@ -10,6 +10,11 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("IBMPlexSansArabic_400Regular.ttf", "Plex");
+                fonts.AddFont("IBMPlexSansArabic_600SemiBold.ttf", "PlexSemi");
+            })
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<VideoSurface, VideoSurfaceHandler>());
 
         builder.Services.AddTransient<MainPage>();

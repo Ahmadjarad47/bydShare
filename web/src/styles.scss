@@ -58,14 +58,14 @@ html {
 }
 
 :root {
-  --mat-sys-primary: #1f4d3a;
+  --mat-sys-primary: #054239;
   --mat-sys-on-primary: #ffffff;
-  --mat-sys-primary-container: #d3e8dd;
+  --mat-sys-primary-container: #e1edea;
   --mat-sys-on-primary-container: #033530;
   --mat-sys-secondary: #7d6c4c;
   --mat-sys-on-secondary: #ffffff;
-  --mat-sys-secondary-container: #d9b26f;
-  --mat-sys-on-secondary-container: #261a00;
+  --mat-sys-secondary-container: #edebe0;
+  --mat-sys-on-secondary-container: #4a3d1a;
   --mat-sys-surface: #f5f4ef;
   --mat-sys-background: #f5f4ef;
   --mat-sys-surface-container: #ffffff;
@@ -74,8 +74,18 @@ html {
   --mat-sys-on-surface-variant: #5f6662;
   --mat-sys-outline: #d2ccb9;
   --mat-sys-outline-variant: #e4e0d3;
-  --byd-accent: #d9b26f;
+  --byd-accent: #988561;
   --byd-ink: #1c1f1e;
+  // hero surface (waiting screen, pill): forest green with cream text and gold highlights in both themes
+  --byd-hero: #054239;
+  --byd-on-hero: #f7f6f1;
+  --byd-hero-accent: #d9b26f;
+  --byd-pill: rgb(5 66 57 / 0.92);
+  --byd-success: #2f7a5c;
+  --byd-warning: #a8741a;
+  --byd-radius: 18px;
+  --byd-radius-lg: 24px;
+  --byd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --byd-scrim: rgb(0 0 0 / 0.55);
   --byd-fade: 180ms;
 }
@@ -84,12 +94,12 @@ html {
   :root {
     --mat-sys-primary: #5a9b8f;
     --mat-sys-on-primary: #04211e;
-    --mat-sys-primary-container: #1f4d3a;
+    --mat-sys-primary-container: #1a302d;
     --mat-sys-on-primary-container: #d3e8dd;
     --mat-sys-secondary: #c9b98c;
     --mat-sys-on-secondary: #261a00;
-    --mat-sys-secondary-container: #5b4a22;
-    --mat-sys-on-secondary-container: #f3dfaf;
+    --mat-sys-secondary-container: #2e2a1d;
+    --mat-sys-on-secondary-container: #e9dcb8;
     --mat-sys-surface: #0b1514;
     --mat-sys-background: #0b1514;
     --mat-sys-surface-container: #111e1c;
@@ -99,6 +109,8 @@ html {
     --mat-sys-outline: #2f4540;
     --mat-sys-outline-variant: #22332f;
     --byd-accent: #c9b98c;
+    --byd-success: #5cb38e;
+    --byd-warning: #d9a24a;
   }
 }
 
@@ -136,4 +148,35 @@ body {
   :root {
     --byd-fade: 0ms;
   }
+}
+
+// ---- shared button styles (plain buttons keep the bundle small; Material is used where its behaviour matters) ----
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  min-width: 56px;
+  padding-inline: 22px;
+  border: 0;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  transition: transform 150ms var(--byd-ease), background-color 150ms var(--byd-ease);
+
+  &:active { transform: scale(0.97); }
+  &:focus-visible { outline: 3px solid var(--byd-hero-accent); outline-offset: 2px; }
+}
+
+.btn--primary { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); }
+.btn--hero { background: var(--byd-hero-accent); color: var(--byd-hero); }
+.btn--ghost { background: rgb(255 255 255 / 0.14); color: var(--byd-on-hero); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
 }

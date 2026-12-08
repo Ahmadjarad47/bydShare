@@ -18,6 +18,7 @@ internal sealed record EncoderOptions(
 internal sealed class VideoEncoder : IDisposable
 {
     private const int AvcProfileHigh = 8; // MediaCodecInfo.CodecProfileLevel.AVCProfileHigh
+    private const string MaxFpsToEncoder = "max-fps-to-encoder"; // MediaFormat.KEY_MAX_FPS_TO_ENCODER (hidden constant)
 
     private readonly EncoderOptions _options;
     private readonly Action<EncodedFrame> _onFrame;
@@ -83,6 +84,10 @@ internal sealed class VideoEncoder : IDisposable
         format.SetInteger(MediaFormat.KeyBitRate, _options.Bitrate);
         format.SetInteger(MediaFormat.KeyFrameRate, FrameRate);
         format.SetInteger(MediaFormat.KeyIFrameInterval, _options.IFrameIntervalSec);
+        // KEY_FRAME_RATE is only a rate-control hint: a 120 Hz phone still feeds the encoder 120 fps,
+        // which wastes bandwidth and makes receivers drop frames (measured 117 fps on a real device).
+        // "max-fps-to-encoder" (Android 10+, same key scrcpy uses) makes the surface input drop the excess.
+        format.SetFloat(MaxFpsToEncoder, FrameRate);
 
         if (attempt.UseLowLatencyExtras)
         {

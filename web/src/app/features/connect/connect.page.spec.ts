@@ -34,7 +34,7 @@ describe('ConnectPage', () => {
     it('shows one friendly line, a spinner, and no action', async () => {
       const el = await render({ link: 'connecting' });
       expect(el.querySelector('.headline')?.textContent).toContain('جارٍ الاتصال بالجوال');
-      expect(el.querySelector('mat-progress-spinner')).not.toBeNull();
+      expect(el.querySelector('.dots')).not.toBeNull();
       expect(el.querySelector('.retry')).toBeNull();
       expect(el.querySelector('.detail')).toBeNull();
     });
@@ -45,7 +45,7 @@ describe('ConnectPage', () => {
       const el = await render({ link: 'open' });
       expect(el.querySelector('.headline')?.textContent).toContain('بانتظار موافقة الجوال — اضغط الإشعار على الجوال');
       expect(el.querySelector('.detail')?.textContent).toContain('التقاط الشاشة');
-      expect(el.querySelector('mat-progress-spinner')).not.toBeNull();
+      expect(el.querySelector('.dots')).not.toBeNull();
       expect(el.querySelector('.retry')).toBeNull();
     });
   });
@@ -71,8 +71,9 @@ describe('ConnectPage', () => {
       const el = await render({ supported: false });
       expect(el.querySelector('.headline')?.textContent).toContain('لا يدعم');
       expect(el.querySelector('main')?.getAttribute('data-tone')).toBe('error');
-      expect(el.querySelector('mat-progress-spinner')).toBeNull();
+      expect(el.querySelector('.dots')).toBeNull();
       expect(el.querySelector('.retry')).toBeNull();
+      expect(el.querySelector('.steps')).toBeNull();
     });
   });
 
@@ -96,5 +97,22 @@ describe('ConnectPage', () => {
       const el = await render({ link: 'waiting', failures: 3 });
       for (const b of Array.from(el.querySelectorAll('button'))) expect(b.classList.contains('big')).toBe(true);
     });
+  });
+});
+
+describe('ConnectPage visual language', () => {
+  it('shows the three-step hint with icons while connecting', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MirrorSession, useValue: { status: () => describeStatus({ link: 'connecting', failures: 0, configured: false, supported: true }), retryNow: () => undefined } },
+        { provide: MatDialog, useValue: { open: () => undefined } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ConnectPage);
+    fixture.detectChanges();
+    const steps = fixture.nativeElement.querySelectorAll('.steps li');
+    expect(steps.length).toBe(3);
+    for (const li of Array.from(steps) as HTMLElement[]) expect(li.querySelector('app-icon svg')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.credit')?.textContent).toContain('أحمد جراد');
   });
 });

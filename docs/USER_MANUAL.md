@@ -168,6 +168,7 @@ Other ways to start casting: the **Start casting** button in the app, or the **B
 
 - **Phone address (manual)** (IP or IP:port) and **Connect**: for the rare cases where automatic connection does not work.
 - **Auto**: return to automatic connection.
+- **Resolution:** **Auto** (default: fits your screen with a minimum of 1280 px on the long edge) / **720p** / **1080p** / **Native (highest quality)** = the phone's full resolution. Changes apply immediately with a quick reconnect and no new approval. Higher resolutions need a faster network and screen (the bitrate rises with the resolution automatically).
 - **Display mode:** **Fit** (whole picture, black bars if the aspect differs) / **Fill** (covers the screen, edges cropped) / **Stretch** (stretches to the screen, ignoring aspect ratio).
 - **Play audio from the phone.**
 - **Allow auto start at boot.**
@@ -240,7 +241,7 @@ The phone generates its own **self-signed security certificate**, so the browser
 - **Touch the bottom edge** to reveal the buttons: **Back, Home, Recents, Volume −/+, Type, Fullscreen, Settings**, plus the quick-launch apps.
 - **Fullscreen:** the "Fullscreen" button (needs a tap because of browser policy).
 - **Audio:** tap "Play audio" (or touch the picture).
-- **Settings** (all advanced options live here): display mode (Fit/Fill/Stretch), audio, **Session stats**, and a manual phone address under "Advanced".
+- **Settings** (all advanced options live here): **resolution** (Auto/720p/1080p/Native), display mode (Fit/Fill/Stretch), audio, **Session stats**, and a manual phone address under "Advanced".
 - Browser requirements: **Chrome/Chromium 94+** for best performance (WebCodecs); otherwise the MSE fallback is used.
 
 ## 10. Troubleshooting and FAQ
@@ -249,7 +250,8 @@ The phone generates its own **self-signed security certificate**, so the browser
 |---|---|---|
 | **Black screen after connecting** | Capture not approved; the app shown is DRM-protected; encoder failure | Tap the phone notification and approve. Try another app (protected video shows black). Stop and start casting again. Try "Balanced" or "Saver" quality |
 | **No connection / "Waiting for the phone…" for long** | Screen not on the hotspot; app not open on the phone; hotspot isolation | Make sure the screen joined the same hotspot and BydShare Phone is open (or listening is enabled). In the screen app's Settings enter the phone address manually (shown in the phone app) |
-| **Stutter or delay** | Weak network; high quality; phone far away or enclosed | Move the phone closer, choose "Auto" or "Saver", disconnect other hotspot devices, use the native screen app instead of the web |
+| **Picture not sharp** | Resolution "Auto" on a small window | In **Settings** choose **1080p** or **Native (highest quality)** |
+| **Stutter or delay** | Weak network; high quality / resolution; phone far away or enclosed | Move the phone closer, choose "Auto" or "Saver", disconnect other hotspot devices, use the native screen app instead of the web |
 | **No sound** | Audio off on one side; recording permission missing; the app blocks capture; web: "Play audio" not tapped | Enable audio on both phone and screen, grant the permission, tap "Play audio" on web. Navigation voice cannot be captured: use car Bluetooth |
 | **Touch does not work** | Accessibility service not enabled | Enable the BydShare service from "Touch control" in the phone app. Re-enable it if the system stopped it (battery saver) |
 | **Accessibility service greyed out / "restricted setting"** (Android 13+, sideloaded APK) | Android blocks sensitive settings for apps installed outside a store | In the phone app tap **Open App info** → tap **⋮** (top corner) → **Allow restricted settings** → go back and enable the BydShare service |

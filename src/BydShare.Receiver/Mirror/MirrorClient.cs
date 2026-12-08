@@ -146,7 +146,9 @@ public sealed class MirrorClient : IDisposable
         _writer = writer;
 
         var screen = _screen();
-        var hello = new HelloPayload(ProtocolConstants.ProtocolVersion, screen.Width, screen.Height, screen.DensityDpi,
+        // The Hello size is the box the phone fits its picture into (see ResolutionPolicy), not just our screen.
+        var (boxWidth, boxHeight) = ResolutionPolicy.TargetBox(ReceiverSettings.Resolution, screen.Width, screen.Height);
+        var hello = new HelloPayload(ProtocolConstants.ProtocolVersion, boxWidth, boxHeight, screen.DensityDpi,
             _codecs, ReceiverSettings.AudioEnabled);
         await writer.WriteAsync(PacketType.Hello, hello.Serialize(), ct).ConfigureAwait(false);
         SetState(ConnectionState.Connecting, "بانتظار موافقة الجوال — اضغط الإشعار على الجوال");

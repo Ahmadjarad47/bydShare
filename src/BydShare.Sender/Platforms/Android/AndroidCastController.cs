@@ -48,6 +48,11 @@ public sealed class AndroidCastController : ICastController
         context.StartActivity(intent);
     }
 
+    public bool AudioPermissionGranted =>
+        Android.App.Application.Context.CheckSelfPermission(Android.Manifest.Permission.RecordAudio) == Android.Content.PM.Permission.Granted;
+
+    public void RequestAudioPermission() => MainActivity.Current?.RequestRecordAudio();
+
     public bool AudioEnabled
     {
         get => AppSettings.AudioEnabled;

@@ -66,9 +66,10 @@ internal sealed class ClientSession
         Action? onScreenChanged = null;
         try
         {
-            pipeline = new VideoPipeline(writer, projection, mime, info, phone.DensityDpi, AppSettings.Quality,
-                isWeb ? WebBitrateCeilingBps : null);
             var (width, height) = EncodeSizeFor(phone, hello, info, mime);
+            // The initial bitrate follows the picture size (about 8 Mbps at 720p-class, 12 at 1080p, 16 above).
+            pipeline = new VideoPipeline(writer, projection, mime, info, phone.DensityDpi, AppSettings.Quality,
+                isWeb ? WebBitrateCeilingBps : null, width * height);
             await pipeline.StartAsync(width, height, phone.Rotation, sessionCts.Token).ConfigureAwait(false);
             await SendAppListAsync(writer, sessionCts.Token).ConfigureAwait(false);
 

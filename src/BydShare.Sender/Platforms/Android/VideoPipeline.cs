@@ -18,14 +18,14 @@ internal sealed class VideoPipeline : IDisposable
     private VideoEncoder? _encoder;
 
     public VideoPipeline(PacketWriter writer, ProjectionContext projection, string mime, MediaCodecInfo info,
-        int densityDpi, QualityPreset preset, int? bitrateCeilingBps = null)
+        int densityDpi, QualityPreset preset, int? bitrateCeilingBps = null, int pixels = 0)
     {
         _writer = writer;
         _projection = projection;
         Mime = mime;
         _info = info;
         _densityDpi = densityDpi;
-        _bitrate = new BitrateController(preset, bitrateCeilingBps);
+        _bitrate = new BitrateController(preset, bitrateCeilingBps, pixels);
         if (EncoderCatalog.BitrateRange(info, mime) is { } range) _bitrate.SetEncoderRange(range.Min, range.Max);
         Sender = new FrameSender(writer, RequestKeyFrame);
     }

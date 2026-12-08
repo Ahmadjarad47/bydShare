@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>BydShare (simplified for 16 px)</title>
+  <rect width="64" height="64" rx="14" fill="#054239"/>
+  <!-- bolder, fewer details so it stays readable at 16 px -->
+  <rect x="7" y="21" width="13" height="22" rx="3.5" fill="#F7F6F1"/>
+  <path d="M26 27a7 7 0 0 1 0 10" fill="none" stroke="#D9B26F" stroke-width="3.2" stroke-linecap="round"/>
+  <rect x="35" y="22" width="23" height="17" rx="4" fill="none" stroke="#F7F6F1" stroke-width="4"/>
+  <path d="M42 47h9" stroke="#F7F6F1" stroke-width="4" stroke-linecap="round"/>
+</svg>

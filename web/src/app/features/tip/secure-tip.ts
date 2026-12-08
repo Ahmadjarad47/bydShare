@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { needsSecureTip, PAGE_CONTEXT, secureUrl } from '../../core/net/secure-context';
 import { SettingsService } from '../../core/settings/settings.service';
 
@@ -10,7 +9,6 @@ import { SettingsService } from '../../core/settings/settings.service';
 @Component({
   selector: 'app-secure-tip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule],
   template: `
     @if (visible()) {
       <aside class="tip" role="note">
@@ -19,7 +17,7 @@ import { SettingsService } from '../../core/settings/settings.service';
           <a [href]="url()" dir="ltr">{{ url() }}</a>
           وقبل التحذير مرة واحدة
         </span>
-        <button mat-button class="big" (click)="settings.dismissSecureTip()">إغلاق</button>
+        <button class="btn big" (click)="settings.dismissSecureTip()">إغلاق</button>
       </aside>
     }
   `,
@@ -34,7 +32,7 @@ import { SettingsService } from '../../core/settings/settings.service';
       justify-content: space-between;
       gap: 12px;
       padding: 8px 8px 8px 16px;
-      border-radius: 16px;
+      border-radius: var(--byd-radius);
       background: var(--mat-sys-secondary-container);
       color: var(--mat-sys-on-secondary-container);
       font-size: 16px;

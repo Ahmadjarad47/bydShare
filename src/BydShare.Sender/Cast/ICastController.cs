@@ -26,6 +26,10 @@ public interface ICastController
     /// <summary>Opens this app's system "App info" page (where "Allow restricted settings" lives for sideloaded apps).</summary>
     void OpenAppInfo();
 
+    /// <summary>The RECORD_AUDIO permission (needed to capture playback audio) is granted.</summary>
+    bool AudioPermissionGranted { get; }
+    void RequestAudioPermission();
+
     bool AudioEnabled { get; set; }
     bool ListenOnLaunch { get; set; }
 

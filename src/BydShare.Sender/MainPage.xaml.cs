@@ -1,12 +1,13 @@
 using BydShare.Core;
 using BydShare.Protocol;
 using BydShare.Sender.Cast;
+using BydShare.Sender.Controls;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace BydShare.Sender;
 
 public partial class MainPage : ContentPage
 {
-    private readonly ICastController _cast;
     private static readonly (string Label, QualityPreset Value)[] Qualities =
     [
         ("تلقائي", QualityPreset.Auto), ("عالية", QualityPreset.High),
@@ -18,15 +19,27 @@ public partial class MainPage : ContentPage
         ("بدون", 0), ("5 دقائق", 5), ("10 دقائق", 10), ("30 دقيقة", 30),
     ];
 
+    private readonly ICastController _cast;
+    private readonly ReadinessRow _touchRow = new("touch", "التحكم باللمس");
+    private readonly ReadinessRow _notificationRow = new("bell", "الإشعارات");
+    private readonly ReadinessRow _overlayRow = new("layers", "الظهور فوق التطبيقات");
+    private readonly ReadinessRow _audioRow = new("volume-up", "إذن الصوت");
     private bool _refreshing;
 
     public MainPage(ICastController cast)
     {
         InitializeComponent();
         _cast = cast;
-        PortLabel.Text = $"المنفذ: {ProtocolConstants.DefaultPort}";
+
         QualityPicker.ItemsSource = Qualities.Select(q => q.Label).ToList();
         AutoStopPicker.ItemsSource = AutoStops.Select(a => a.Label).ToList();
+
+        _touchRow.FixClicked += (_, _) => _cast.OpenAccessibilitySettings();
+        _notificationRow.FixClicked += (_, _) => _cast.OpenNotificationSettings();
+        _overlayRow.FixClicked += (_, _) => _cast.OpenOverlaySettings();
+        _audioRow.FixClicked += (_, _) => _cast.RequestAudioPermission();
+        foreach (var row in new[] { _touchRow, _notificationRow, _overlayRow, _audioRow }) ReadinessList.Add(row);
+
         Refresh();
     }
 
@@ -34,7 +47,7 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
         _cast.StateChanged += OnStateChanged;
-        Refresh(); // also re-checks the accessibility state after returning from Settings
+        Refresh(); // also re-checks permissions after returning from system settings
     }
 
     protected override void OnDisappearing()
@@ -45,36 +58,26 @@ public partial class MainPage : ContentPage
 
     private void OnStateChanged() => MainThread.BeginInvokeOnMainThread(Refresh);
 
+    // ---- actions ----
+
     private void OnToggleClicked(object? sender, EventArgs e)
     {
         if (_cast.State is CastState.WaitingForClient or CastState.Streaming) _cast.Stop();
         else _cast.Start();
     }
 
-    private void OnAccessibilityClicked(object? sender, EventArgs e) => _cast.OpenAccessibilitySettings();
-
     private void OnAppInfoClicked(object? sender, EventArgs e) => _cast.OpenAppInfo();
 
-    private void OnAudioToggled(object? sender, ToggledEventArgs e)
+    private void OnSettingsToggleTapped(object? sender, TappedEventArgs e)
     {
-        if (!_refreshing) _cast.AudioEnabled = e.Value;
+        SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
+        SettingsChevron.Glyph = SettingsPanel.IsVisible ? "chevron-up" : "chevron-down";
     }
 
-    private void OnListenToggled(object? sender, ToggledEventArgs e)
-    {
-        if (!_refreshing) _cast.ListenOnLaunch = e.Value;
-    }
-
-    /// <summary>"ap0: 192.168.43.1" -> "http://192.168.43.1:27184".</summary>
-    private static string WebUrl(string address)
-    {
-        var ip = address[(address.LastIndexOf(' ') + 1)..];
-        return $"http://{ip}:{ProtocolConstants.WebPort}{Environment.NewLine}https://{ip}:{ProtocolConstants.WebSecurePort}";
-    }
-
-    private void OnNotificationsClicked(object? sender, EventArgs e) => _cast.OpenNotificationSettings();
-
-    private void OnSettingsToggleClicked(object? sender, EventArgs e) => SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
+    private void OnAudioToggled(object? sender, ToggledEventArgs e) { if (!_refreshing) _cast.AudioEnabled = e.Value; }
+    private void OnListenToggled(object? sender, ToggledEventArgs e) { if (!_refreshing) _cast.ListenOnLaunch = e.Value; }
+    private void OnLandscapeToggled(object? sender, ToggledEventArgs e) { if (!_refreshing) _cast.ForceLandscape = e.Value; }
+    private void OnAwakeToggled(object? sender, ToggledEventArgs e) { if (!_refreshing) _cast.KeepAwake = e.Value; }
 
     private void OnQualityChanged(object? sender, EventArgs e)
     {
@@ -86,51 +89,109 @@ public partial class MainPage : ContentPage
         if (!_refreshing && AutoStopPicker.SelectedIndex >= 0) _cast.AutoStopMinutes = AutoStops[AutoStopPicker.SelectedIndex].Minutes;
     }
 
-    private void OnLandscapeToggled(object? sender, ToggledEventArgs e)
-    {
-        if (!_refreshing) _cast.ForceLandscape = e.Value;
-    }
-
-    private void OnAwakeToggled(object? sender, ToggledEventArgs e)
-    {
-        if (!_refreshing) _cast.KeepAwake = e.Value;
-    }
-
-    private void OnOverlayClicked(object? sender, EventArgs e) => _cast.OpenOverlaySettings();
+    // ---- rendering ----
 
     private void Refresh()
     {
         _refreshing = true;
         try
         {
-            bool projecting = _cast.State is CastState.WaitingForClient or CastState.Streaming;
-            StatusLabel.Text = _cast.StatusMessage;
-            ToggleButton.Text = projecting ? "أوقف البث" : "ابدأ البث";
-            ToggleButton.BackgroundColor = (Color)Application.Current!.Resources[projecting ? "Danger" : "Primary"];
-
-            var addresses = _cast.GetLocalAddresses();
-            NotificationCard.IsVisible = !_cast.NotificationsEnabled;
-            AddressLabel.Text = addresses.Count == 0 ? "لا يوجد اتصال شبكة" : string.Join(Environment.NewLine, addresses);
-            WebLabel.Text = addresses.Count == 0 ? "-" : string.Join(Environment.NewLine, addresses.Select(WebUrl));
-
-            bool accessibility = _cast.IsAccessibilityEnabled;
-            AccessibilityLabel.Text = accessibility ? "مفعّل — يمكن التحكم من الشاشة" : "غير مفعّل — فعّل خدمة BydShare";
-            AccessibilityButton.IsVisible = !accessibility;
-            RestrictedHint.IsVisible = !accessibility;
-            AppInfoButton.IsVisible = !accessibility;
+            RenderHero();
+            RenderConnection();
+            RenderReadiness();
 
             AudioSwitch.IsToggled = _cast.AudioEnabled;
             ListenSwitch.IsToggled = _cast.ListenOnLaunch;
-
             QualityPicker.SelectedIndex = Array.FindIndex(Qualities, q => q.Value == _cast.Quality);
             AutoStopPicker.SelectedIndex = Array.FindIndex(AutoStops, a => a.Minutes == _cast.AutoStopMinutes);
             LandscapeSwitch.IsToggled = _cast.ForceLandscape;
             AwakeSwitch.IsToggled = _cast.KeepAwake;
-            OverlayButton.IsVisible = !_cast.CanDrawOverlays;
         }
         finally
         {
             _refreshing = false;
         }
+    }
+
+    private void RenderHero()
+    {
+        var state = _cast.State;
+        bool projecting = state is CastState.WaitingForClient or CastState.Streaming;
+        StatusLabel.Text = _cast.StatusMessage;
+        StatusHint.Text = state switch
+        {
+            CastState.Streaming => "البث يعمل الآن",
+            CastState.WaitingForClient => "بانتظار اتصال شاشة السيارة",
+            CastState.Listening => "افتح تطبيق الشاشة في السيارة",
+            _ => "اضغط «ابدأ البث» للبدء",
+        };
+        StateIcon.Glyph = state switch
+        {
+            CastState.Streaming => "check",
+            CastState.Listening => "wifi",
+            _ => "cast",
+        };
+        ToggleButton.Text = projecting ? "أوقف البث" : "ابدأ البث";
+    }
+
+    private void RenderConnection()
+    {
+        ConnectionRows.Children.Clear();
+        var addresses = _cast.GetLocalAddresses();
+        if (addresses.Count == 0)
+        {
+            ConnectionRows.Add(new Label { Text = "لا يوجد اتصال شبكة — فعّل الهوتسبوت", Style = (Style)Resources["Muted"] });
+            return;
+        }
+
+        foreach (var entry in addresses)
+        {
+            var ip = entry[(entry.LastIndexOf(' ') + 1)..];
+            ConnectionRows.Add(CopyRow("عنوان الجوال", $"{ip}:{ProtocolConstants.DefaultPort}"));
+            ConnectionRows.Add(CopyRow("نسخة الويب (https)", $"https://{ip}:{ProtocolConstants.WebSecurePort}"));
+            ConnectionRows.Add(CopyRow("نسخة الويب (http)", $"http://{ip}:{ProtocolConstants.WebPort}"));
+        }
+    }
+
+    private void RenderReadiness()
+    {
+        _touchRow.SetState(_cast.IsAccessibilityEnabled, "مفعّل — يمكن التحكم من الشاشة", "فعّل خدمة BydShare");
+        _notificationRow.SetState(_cast.NotificationsEnabled, "مفعّلة — يظهر إشعار البدء", "متوقفة — لن يظهر «اضغط لبدء البث»");
+        _overlayRow.SetState(_cast.CanDrawOverlays, "مفعّل", "مطلوب للوضع الأفقي وفتح التطبيقات");
+        _audioRow.SetState(_cast.AudioPermissionGranted, "ممنوح — الصوت على الشاشة جاهز", "اسمح بالتسجيل لنقل الصوت");
+
+        bool touchOk = _cast.IsAccessibilityEnabled;
+        RestrictedHint.IsVisible = !touchOk;
+        AppInfoButton.IsVisible = !touchOk;
+    }
+
+    /// <summary>Label + LTR value + a 48 px copy button that confirms with a check mark.</summary>
+    private View CopyRow(string label, string value)
+    {
+        var icon = new IconView { Glyph = "copy", WidthRequest = 20, HeightRequest = 20, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        icon.SetDynamicResource(IconView.TintProperty, "Primary");
+
+        var button = new Border
+        {
+            WidthRequest = 48, HeightRequest = 48, StrokeThickness = 0, Content = icon,
+            StrokeShape = new RoundRectangle { CornerRadius = 12 }, VerticalOptions = LayoutOptions.Center,
+        };
+        button.SetDynamicResource(VisualElement.BackgroundColorProperty, "PrimarySoft");
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) =>
+        {
+            await Clipboard.Default.SetTextAsync(value);
+            icon.Glyph = "check";
+            await Task.Delay(1200);
+            icon.Glyph = "copy";
+        };
+        button.GestureRecognizers.Add(tap);
+
+        var title = new Label { Text = label, Style = (Style)Resources["Muted"] };
+        var text = new Label { Text = value, FontFamily = "PlexSemi", FontSize = 15, FlowDirection = FlowDirection.LeftToRight, HorizontalTextAlignment = TextAlignment.Start };
+        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 8 };
+        grid.Add(new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center, Children = { title, text } }, 0);
+        grid.Add(button, 1);
+        return grid;
     }
 }

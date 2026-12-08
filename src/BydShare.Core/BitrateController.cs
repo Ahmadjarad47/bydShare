@@ -24,7 +24,8 @@ public sealed class BitrateController
     private int _encoderMax = AbsoluteMaxBps;
     private int _healthy;
 
-    public BitrateController(QualityPreset preset, int? ceilingBps = null)
+    /// <param name="pixels">Encode width x height; 0 = unknown (uses the 1080p-class defaults).</param>
+    public BitrateController(QualityPreset preset, int? ceilingBps = null, int pixels = 0)
     {
         (int start, int ceiling, int floor) = preset switch
         {
@@ -35,7 +36,21 @@ public sealed class BitrateController
         };
         _presetFloor = Math.Min(floor, ceilingBps ?? floor);
         _presetCeiling = ceilingBps is { } cap ? Math.Min(ceiling, Math.Max(cap, AbsoluteMinBps)) : ceiling;
-        CurrentBps = Clamp(start);
+        CurrentBps = Clamp(pixels > 0 ? StartFor(preset, pixels) : start);
+    }
+
+    /// <summary>Initial bitrate for the picture size: about 8 Mbps at 720p-class, 12 at 1080p, 16 above (Auto).</summary>
+    public static int StartFor(QualityPreset preset, int pixels)
+    {
+        bool hd = pixels <= 950_000;      // up to ~720p
+        bool fullHd = pixels <= 2_300_000; // up to ~1080p
+        return preset switch
+        {
+            QualityPreset.High => hd ? 12_000_000 : fullHd ? 18_000_000 : 20_000_000,
+            QualityPreset.Balanced => hd ? 6_000_000 : fullHd ? 10_000_000 : 12_000_000,
+            QualityPreset.Saver => hd ? 3_000_000 : 4_000_000,
+            _ => hd ? 8_000_000 : fullHd ? 12_000_000 : 16_000_000,
+        };
     }
 
     public int CurrentBps { get; private set; }

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/brand/logo-wordmark.svg" alt="BydShare - بث الشاشة" width="440">
+
 # BydShare
 
 **Mirror your Android phone to a BYD DiLink (or any Android / browser) car screen over the phone's hotspot, with touch control and audio.**
@@ -31,7 +33,7 @@ Everything runs **locally between your two devices**: no internet, no cloud, no 
 | **Touch control** | Tap, long-press, drag and best-effort pinch from the car screen, injected on the phone through an accessibility service |
 | **Audio** | `AudioPlaybackCapture` to a low-latency `AudioTrack` / Web Audio (navigation prompts cannot be captured by Android) |
 | **Auto-connect** | Wi-Fi gateway first, then NSD (`_bydshare._tcp`), then last used address; reconnects forever with capped backoff; optional start at boot |
-| **Adaptive bitrate** | AIMD controller (2-20 Mbps) with Auto / High / Balanced / Saver presets |
+| **Adaptive bitrate & resolution** | AIMD controller (2-20 Mbps) with Auto / High / Balanced / Saver presets; resolution Auto / 720p / 1080p / Native chosen on the receiver |
 | **Rotation & display modes** | Re-configures on rotation; Fit / Fill / Stretch with correct touch mapping |
 | **Car controls** | Back / Home / Recents, volume, text input, quick-launch dock (Maps, Waze, YouTube, Spotify, Phone) |
 | **Web receiver** | Angular Material app served by the phone itself (HTTP 27184, HTTPS 27185): WebCodecs with an MSE fallback |
@@ -133,8 +135,8 @@ These are **design goals, not measured results** (no real-device benchmarks yet)
 | Suite | Tests | Run |
 |---|---|---|
 | Protocol (xUnit) | 59 | `dotnet test tests/BydShare.Protocol.Tests` |
-| Core (xUnit) | 178 | `dotnet test tests/BydShare.Core.Tests` |
-| Web (Vitest) | 248 | `cd web && npx ng test --watch=false` |
+| Core (xUnit) | 236 | `dotnet test tests/BydShare.Core.Tests` |
+| Web (Vitest) | 266 | `cd web && npx ng test --watch=false` |
 
 Android-specific code (services, codecs, accessibility) is not covered by automated tests yet.
 

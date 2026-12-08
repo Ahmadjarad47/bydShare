@@ -34,7 +34,9 @@
 }
 
 @if (showAudioPrompt()) {
-  <button mat-flat-button class="big audio-prompt" (click)="enableAudio()">تشغيل الصوت</button>
+  <button class="btn btn--hero big audio-prompt" (click)="enableAudio()">
+    <app-icon name="volume-up" [size]="22" /><span>تشغيل الصوت</span>
+  </button>
 }
 
 <!-- Touching the bottom edge reveals the controls; they hide again by themselves. -->
@@ -42,20 +44,20 @@
 
 <nav class="chrome" [class.visible]="chromeVisible()" aria-label="أزرار التحكم">
   @if (session.apps().length > 0) {
-    <div class="row dock">
+    <div class="pill dock">
       @for (app of session.apps(); track app.package) {
-        <button mat-flat-button class="big" (click)="launch(app)">{{ app.label }}</button>
+        <button class="btn btn--hero big" (click)="launch(app)">{{ app.label }}</button>
       }
     </div>
   }
-  <div class="row">
-    <button mat-tonal-button class="big" (click)="key(KeyCode.Back)">رجوع</button>
-    <button mat-tonal-button class="big" (click)="key(KeyCode.Home)">الرئيسية</button>
-    <button mat-tonal-button class="big" (click)="key(KeyCode.Recents)">التطبيقات</button>
-    <button mat-tonal-button class="big" (click)="key(KeyCode.VolumeDown)">صوت −</button>
-    <button mat-tonal-button class="big" (click)="key(KeyCode.VolumeUp)">صوت +</button>
-    <button mat-tonal-button class="big" (click)="openKeyboard()">كتابة</button>
-    <button mat-tonal-button class="big" (click)="toggleFullscreen()">{{ fullscreen() ? 'خروج من الشاشة الكاملة' : 'شاشة كاملة' }}</button>
-    <button mat-tonal-button class="big" (click)="openSettings()">الإعدادات</button>
+  <div class="pill">
+    <button class="tool big" (click)="key(KeyCode.Back)"><app-icon name="back" [size]="26" /><span>رجوع</span></button>
+    <button class="tool big" (click)="key(KeyCode.Home)"><app-icon name="home" [size]="26" /><span>الرئيسية</span></button>
+    <button class="tool big" (click)="key(KeyCode.Recents)"><app-icon name="apps" [size]="26" /><span>التطبيقات</span></button>
+    <button class="tool big" (click)="key(KeyCode.VolumeDown)"><app-icon name="volume-down" [size]="26" /><span>صوت −</span></button>
+    <button class="tool big" (click)="key(KeyCode.VolumeUp)"><app-icon name="volume-up" [size]="26" /><span>صوت +</span></button>
+    <button class="tool big" (click)="openKeyboard()"><app-icon name="keyboard" [size]="26" /><span>كتابة</span></button>
+    <button class="tool big" (click)="toggleFullscreen()"><app-icon name="fullscreen" [size]="26" /><span>{{ fullscreen() ? 'خروج من الشاشة الكاملة' : 'شاشة كاملة' }}</span></button>
+    <button class="tool big" (click)="openSettings()"><app-icon name="settings" [size]="26" /><span>الإعدادات</span></button>
   </div>
 </nav>

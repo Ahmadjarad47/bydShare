@@ -15,4 +15,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Shared with the web app (icons.ts): proves both UIs draw the same icons. -->
+    <Content Include="../../web/src/app/shared/icon-paths.json" Link="icon-paths.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

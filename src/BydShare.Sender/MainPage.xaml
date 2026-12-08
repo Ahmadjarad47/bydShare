@@ -1,135 +1,124 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:c="clr-namespace:BydShare.Sender.Controls"
              x:Class="BydShare.Sender.MainPage"
              Title="BydShare Phone"
              FlowDirection="RightToLeft"
              SafeAreaEdges="Container"
-             BackgroundColor="{StaticResource Bg}">
+             BackgroundColor="{DynamicResource Bg}">
     <ScrollView>
-        <VerticalStackLayout Padding="20,28,20,28" Spacing="16">
+        <VerticalStackLayout Padding="16,12,16,24" Spacing="14">
 
-            <Border Padding="22" BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
+            <!-- Hero: state + the one primary action -->
+            <Border BackgroundColor="{DynamicResource Hero}" StrokeThickness="0" Padding="20">
                 <Border.StrokeShape>
                     <RoundRectangle CornerRadius="24" />
                 </Border.StrokeShape>
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="BydShare Phone" FontSize="26" FontAttributes="Bold" TextColor="White" />
-                    <Label Text="بث شاشة الجوال إلى شاشة السيارة" FontSize="15" TextColor="{StaticResource Accent}" />
+                <VerticalStackLayout Spacing="18">
+                    <HorizontalStackLayout Spacing="12">
+                        <Image Source="logo" WidthRequest="48" HeightRequest="48" VerticalOptions="Center" />
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="BydShare" Style="{StaticResource Heading}" FontSize="22" TextColor="{DynamicResource OnHero}" />
+                            <Label Text="بث شاشة الجوال إلى السيارة" FontSize="13" TextColor="{DynamicResource HeroAccent}" />
+                        </VerticalStackLayout>
+                    </HorizontalStackLayout>
+
+                    <HorizontalStackLayout Spacing="14">
+                        <Border WidthRequest="56" HeightRequest="56" BackgroundColor="#22FFFFFF" StrokeThickness="0" VerticalOptions="Center">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="28" />
+                            </Border.StrokeShape>
+                            <c:IconView x:Name="StateIcon" Glyph="cast" Tint="{DynamicResource OnHero}" WidthRequest="28" HeightRequest="28"
+                                        HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout VerticalOptions="Center" Spacing="2" WidthRequest="230">
+                            <Label x:Name="StatusLabel" Style="{StaticResource Heading}" FontSize="19" TextColor="{DynamicResource OnHero}" />
+                            <Label x:Name="StatusHint" FontSize="13" TextColor="{DynamicResource OnHero}" Opacity="0.75" />
+                        </VerticalStackLayout>
+                    </HorizontalStackLayout>
+
+                    <Button x:Name="ToggleButton" Text="ابدأ البث" Style="{StaticResource PrimaryButton}" Clicked="OnToggleClicked" />
                 </VerticalStackLayout>
             </Border>
 
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="الحالة" FontSize="13" TextColor="{StaticResource TextMuted}" />
-                    <Label x:Name="StatusLabel" FontSize="19" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="عنوان الجوال (شبكة الهوتسبوت)" FontSize="13" TextColor="{StaticResource TextMuted}" />
-                    <Label x:Name="AddressLabel" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextMain}"
-                           FlowDirection="LeftToRight" HorizontalTextAlignment="Start" />
-                    <Label x:Name="PortLabel" FontSize="14" TextColor="{StaticResource TextMuted}" />
-                    <Label Text="نسخة الويب (متصفح السيارة)" FontSize="13" Margin="0,8,0,0" TextColor="{StaticResource TextMuted}" />
-                    <Label x:Name="WebLabel" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource Primary}"
-                           FlowDirection="LeftToRight" HorizontalTextAlignment="Start" />
-                    <Label Text="للحصول على أفضل أداء استخدم https وقبل التحذير مرة واحدة" FontSize="12" TextColor="{StaticResource TextMuted}" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border x:Name="NotificationCard" Style="{StaticResource Card}" IsVisible="False">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="الإشعارات متوقفة — لن يظهر إشعار «اضغط لبدء البث» عند اتصال الشاشة." FontSize="15" TextColor="{StaticResource Danger}" />
-                    <Button Text="تفعيل الإشعارات" HeightRequest="56" CornerRadius="12" BackgroundColor="{StaticResource Accent}" TextColor="{StaticResource TextMain}" Clicked="OnNotificationsClicked" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Button x:Name="ToggleButton"
-                    Text="ابدأ البث"
-                    FontSize="18"
-                    FontAttributes="Bold"
-                    HeightRequest="56"
-                    CornerRadius="16"
-                    BackgroundColor="{StaticResource Primary}"
-                    TextColor="White"
-                    Clicked="OnToggleClicked" />
-
+            <!-- Connection details -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="التحكم باللمس من الشاشة" FontSize="13" TextColor="{StaticResource TextMuted}" />
-                    <Label x:Name="AccessibilityLabel" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextMain}" />
-                    <Button x:Name="AccessibilityButton"
-                            Text="فتح إعدادات إمكانية الوصول"
-                            HeightRequest="56"
-                            CornerRadius="12"
-                            BackgroundColor="{StaticResource Accent}"
-                            TextColor="{StaticResource TextMain}"
-                            Clicked="OnAccessibilityClicked" />
+                    <HorizontalStackLayout Spacing="10">
+                        <c:IconView Glyph="wifi" Tint="{DynamicResource Primary}" VerticalOptions="Center" />
+                        <Label Text="الاتصال" Style="{StaticResource Heading}" FontSize="16" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <VerticalStackLayout x:Name="ConnectionRows" Spacing="4" />
+                    <Label Text="للحصول على أفضل أداء استخدم https وقبل التحذير مرة واحدة" Style="{StaticResource Muted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Readiness checklist -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <HorizontalStackLayout Spacing="10">
+                        <c:IconView Glyph="check" Tint="{DynamicResource Primary}" VerticalOptions="Center" />
+                        <Label Text="الجاهزية" Style="{StaticResource Heading}" FontSize="16" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <VerticalStackLayout x:Name="ReadinessList" Spacing="0" />
                     <Label x:Name="RestrictedHint"
                            Text="إن كانت الخدمة رمادية أو ظهرت رسالة «إعداد مقيَّد» (تطبيق مثبَّت من ملف APK): افتح معلومات التطبيق ← اضغط ⋮ (أعلى الشاشة) ← «السماح بالإعدادات المقيدة» ← ارجع وفعّل الخدمة."
-                           FontSize="12" TextColor="{StaticResource TextMuted}" />
-                    <Button x:Name="AppInfoButton"
-                            Text="فتح معلومات التطبيق"
-                            HeightRequest="56"
-                            CornerRadius="12"
-                            BackgroundColor="{StaticResource Border}"
-                            TextColor="{StaticResource TextMain}"
-                            Clicked="OnAppInfoClicked" />
+                           Style="{StaticResource Muted}" />
+                    <Button x:Name="AppInfoButton" Text="فتح معلومات التطبيق" Style="{StaticResource SoftButton}" Clicked="OnAppInfoClicked" />
                 </VerticalStackLayout>
             </Border>
 
-            <Button x:Name="SettingsToggle" Text="الإعدادات" HeightRequest="56" CornerRadius="16" BackgroundColor="{StaticResource Accent}" TextColor="{StaticResource TextMain}" Clicked="OnSettingsToggleClicked" />
-            <VerticalStackLayout x:Name="SettingsPanel" Spacing="16" IsVisible="False">
+            <!-- Collapsible settings -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="الصوت على الشاشة" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
-                        <Switch x:Name="AudioSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnAudioToggled" />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinimumHeightRequest="44">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnSettingsToggleTapped" />
+                        </Grid.GestureRecognizers>
+                        <c:IconView Glyph="settings" Tint="{DynamicResource Primary}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="الإعدادات" Style="{StaticResource Heading}" FontSize="16" VerticalOptions="Center" />
+                        <c:IconView x:Name="SettingsChevron" Grid.Column="2" Glyph="chevron-down" Tint="{DynamicResource TextMuted}" VerticalOptions="Center" />
                     </Grid>
-                    <Label Text="عند الإيقاف استخدم بلوتوث السيارة للصوت." FontSize="12" TextColor="{StaticResource TextMuted}" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="الاستماع عند فتح التطبيق" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
-                        <Switch x:Name="ListenSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnListenToggled" />
-                    </Grid>
-                    <Label Text="يتيح للشاشة الاتصال أولاً ثم يظهر إشعار «اضغط لبدء البث»." FontSize="12" TextColor="{StaticResource TextMuted}" />
+
+                    <VerticalStackLayout x:Name="SettingsPanel" Spacing="10" IsVisible="False">
+                        <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="48">
+                            <Label Text="الصوت على الشاشة" VerticalOptions="Center" FontSize="15" />
+                            <Switch x:Name="AudioSwitch" Grid.Column="1" OnColor="{DynamicResource Primary}" Toggled="OnAudioToggled" />
+                        </Grid>
+                        <Label Text="عند الإيقاف استخدم بلوتوث السيارة للصوت." Style="{StaticResource Muted}" />
+
+                        <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="48">
+                            <Label Text="الاستماع عند فتح التطبيق" VerticalOptions="Center" FontSize="15" />
+                            <Switch x:Name="ListenSwitch" Grid.Column="1" OnColor="{DynamicResource Primary}" Toggled="OnListenToggled" />
+                        </Grid>
+                        <Label Text="يتيح للشاشة الاتصال أولاً ثم يظهر إشعار «اضغط لبدء البث»." Style="{StaticResource Muted}" />
+
+                        <BoxView HeightRequest="1" Color="{DynamicResource Border}" />
+
+                        <Label Text="الجودة" Style="{StaticResource Muted}" />
+                        <Picker x:Name="QualityPicker" TextColor="{DynamicResource TextMain}" FontFamily="Plex" SelectedIndexChanged="OnQualityChanged" />
+
+                        <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="48">
+                            <Label Text="إجبار الوضع الأفقي" VerticalOptions="Center" FontSize="15" />
+                            <Switch x:Name="LandscapeSwitch" Grid.Column="1" OnColor="{DynamicResource Primary}" Toggled="OnLandscapeToggled" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="48">
+                            <Label Text="إبقاء الهاتف مستيقظاً أثناء البث" VerticalOptions="Center" FontSize="15" />
+                            <Switch x:Name="AwakeSwitch" Grid.Column="1" OnColor="{DynamicResource Primary}" Toggled="OnAwakeToggled" />
+                        </Grid>
+
+                        <Label Text="إيقاف الالتقاط تلقائياً بعد غياب الشاشة" Style="{StaticResource Muted}" />
+                        <Picker x:Name="AutoStopPicker" TextColor="{DynamicResource TextMain}" FontFamily="Plex" SelectedIndexChanged="OnAutoStopChanged" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 
-            <Border Style="{StaticResource Card}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="الجودة" FontSize="13" TextColor="{StaticResource TextMuted}" />
-                    <Picker x:Name="QualityPicker" TextColor="{StaticResource TextMain}" SelectedIndexChanged="OnQualityChanged" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="إجبار الوضع الأفقي" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
-                        <Switch x:Name="LandscapeSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnLandscapeToggled" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="إبقاء الهاتف مستيقظاً أثناء البث" VerticalOptions="Center" FontSize="16" TextColor="{StaticResource TextMain}" />
-                        <Switch x:Name="AwakeSwitch" Grid.Column="1" OnColor="{StaticResource Primary}" Toggled="OnAwakeToggled" />
-                    </Grid>
-                    <Label Text="إيقاف الالتقاط تلقائياً بعد غياب الشاشة" FontSize="13" TextColor="{StaticResource TextMuted}" />
-                    <Picker x:Name="AutoStopPicker" TextColor="{StaticResource TextMain}" SelectedIndexChanged="OnAutoStopChanged" />
-                    <Label x:Name="OverlayLabel" Text="الوضع الأفقي والبقاء مستيقظاً وفتح التطبيقات من الشاشة تحتاج إذن «الظهور فوق التطبيقات»."
-                           FontSize="12" TextColor="{StaticResource TextMuted}" />
-                    <Button x:Name="OverlayButton"
-                            Text="السماح بالظهور فوق التطبيقات"
-                            HeightRequest="56"
-                            CornerRadius="12"
-                            BackgroundColor="{StaticResource Accent}"
-                            TextColor="{StaticResource TextMain}"
-                            Clicked="OnOverlayClicked" />
-                </VerticalStackLayout>
-            </Border>
-            </VerticalStackLayout>
-
-            <Label Text="١) فعّل هوتسبوت الجوال وصِل شاشة السيارة به.  ٢) افتح تطبيق الشاشة على السيارة (يتصل تلقائياً).  ٣) اضغط الإشعار «اضغط لبدء البث» ووافق على التقاط الشاشة. يمكنك أيضاً استخدام زر BydShare في الإعدادات السريعة."
-                   FontSize="13" TextColor="{StaticResource TextMuted}" />
+            <Label Text="١) فعّل الهوتسبوت وصِل شاشة السيارة به.  ٢) افتح تطبيق الشاشة (يتصل تلقائياً).  ٣) اضغط الإشعار «اضغط لبدء البث» ووافق على التقاط الشاشة."
+                   Style="{StaticResource Muted}" />
 
             <Label Text="تطوير: أحمد جراد (Ahmad Jarad) · الإصدار 0.1&#10;github.com/Ahmadjarad47/bydShare"
-                   HorizontalTextAlignment="Center" Margin="0,8,0,4"
-                   FontSize="12" TextColor="{StaticResource TextMuted}" />
+                   HorizontalTextAlignment="Center" Margin="0,8,0,4" Style="{StaticResource Muted}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

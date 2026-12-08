@@ -32,13 +32,23 @@ describe('SettingsDialog', () => {
   it('is titled الإعدادات and offers the three display modes', () => {
     expect(el.querySelector('h2')?.textContent).toContain('الإعدادات');
     const labels = Array.from(el.querySelectorAll('mat-button-toggle')).map((t) => t.textContent?.trim());
-    expect(labels).toEqual(['ملاءمة', 'ملء', 'تمدد']);
+    expect(labels).toEqual(['تلقائي', '720p', '1080p', 'الأصلية', 'ملاءمة', 'ملء', 'تمدد']);
   });
 
   it('choosing a display mode saves it', () => {
     const toggle = Array.from(el.querySelectorAll('mat-button-toggle button')).find((b) => b.textContent?.includes('تمدد')) as HTMLButtonElement;
     toggle.click();
     expect(settings.displayMode()).toBe('stretch');
+  });
+
+  it('offers the four resolutions; choosing one saves it and reconnects immediately', () => {
+    const labels = Array.from(el.querySelectorAll('mat-button-toggle-group')[0].querySelectorAll('mat-button-toggle')).map((t) => t.textContent?.trim());
+    expect(labels).toEqual(['تلقائي', '720p', '1080p', 'الأصلية']);
+
+    const toggle = Array.from(el.querySelectorAll('mat-button-toggle button')).find((b) => b.textContent?.includes('1080p')) as HTMLButtonElement;
+    toggle.click();
+    expect(settings.resolution()).toBe('1080p');
+    expect(session.restart).toHaveBeenCalledOnce();
   });
 
   it('audio and stats toggles save their state', () => {

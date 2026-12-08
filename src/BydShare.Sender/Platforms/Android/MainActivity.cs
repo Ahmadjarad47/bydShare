@@ -17,6 +17,7 @@ public class MainActivity : MauiAppCompatActivity
     private const int ProjectionRequestCode = 4101;
     private const int PermissionsRequestCode = 4102;
     private const int StartupNotificationRequestCode = 4103;
+    private const int AudioRequestCode = 4104;
 
     public static MainActivity? Current { get; private set; }
 
@@ -89,6 +90,13 @@ public class MainActivity : MauiAppCompatActivity
             return;
         }
         LaunchProjectionConsent();
+    }
+
+    /// <summary>Asks for the recording permission (needed for audio capture); the system dialog may not show after repeated denials.</summary>
+    public void RequestRecordAudio()
+    {
+        if (CheckSelfPermission(Manifest.Permission.RecordAudio) != Permission.Granted)
+            RequestPermissions([Manifest.Permission.RecordAudio], AudioRequestCode);
     }
 
     public void StopCast() => StopService(new Intent(this, typeof(ScreenCastService)));

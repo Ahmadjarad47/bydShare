@@ -1,33 +1,41 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MirrorSession } from '../../core/session/mirror-session';
+import { AppIcon } from '../../shared/app-icon';
 import { SettingsDialog } from '../dialogs/settings.dialog';
 
 /**
  * The waiting screen: one big status line, at most one primary action ("try again", only after a few
- * failures), and a single "الإعدادات" entry. Connecting itself needs no input.
+ * failures), a three-step hint, and a single "الإعدادات" entry. Connecting itself needs no input.
  */
 @Component({
   selector: 'app-connect-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatProgressSpinnerModule],
+  imports: [AppIcon],
   template: `
     <main class="connect" [attr.data-tone]="status().tone" role="status" aria-live="polite">
-      <img class="logo" src="logo.svg" alt="" width="96" height="96" />
+      <img class="logo" src="logo.svg" alt="" width="112" height="112" />
       <h1 class="headline">{{ status().headline }}</h1>
       @if (status().detail) {
         <p class="detail">{{ status().detail }}</p>
       }
       @if (status().busy) {
-        <mat-progress-spinner mode="indeterminate" diameter="40" aria-label="جارٍ الاتصال" />
+        <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
       }
       @if (status().canRetry) {
-        <button mat-flat-button class="big retry" (click)="session.retryNow()">أعد المحاولة</button>
+        <button class="btn btn--hero big retry" (click)="session.retryNow()">أعد المحاولة</button>
+      }
+      @if (status().tone !== 'error') {
+        <ol class="steps">
+          <li><app-icon name="wifi" [size]="26" /><span>فعّل هوتسبوت الجوال</span></li>
+          <li><app-icon name="link" [size]="26" /><span>تتصل الشاشة تلقائياً</span></li>
+          <li><app-icon name="bell" [size]="26" /><span>اضغط الإشعار على الجوال</span></li>
+        </ol>
       }
     </main>
-    <button mat-button class="big settings" (click)="openSettings()">الإعدادات</button>
+    <button class="btn btn--ghost big settings" (click)="openSettings()">
+      <app-icon name="settings" [size]="20" /><span>الإعدادات</span>
+    </button>
     <p class="credit">تطوير: أحمد جراد (Ahmad Jarad)</p>
   `,
   styleUrl: './connect.page.scss',

@@ -12,6 +12,7 @@ import {
 import { SettingsService } from '../settings/settings.service';
 import { EMPTY_STATS, SessionStats, StatsCalculator } from '../stats/stats-calculator';
 import { RendererKind, VideoPipeline, videoSupported } from '../video/video-pipeline';
+import { targetBox } from './resolution';
 import { describeStatus } from './status';
 
 const PING_EVERY_TICKS = 2;
@@ -112,14 +113,16 @@ export class MirrorSession {
   private handleOpen(): void {
     const view = this.document.defaultView;
     const dpr = view?.devicePixelRatio ?? 1;
+    const box = targetBox(this.settings.resolution(), (view?.innerWidth ?? 1280) * dpr, (view?.innerHeight ?? 720) * dpr);
     this.socket.send(
       PacketType.Hello,
       0,
       0,
       encodeHello({
         protocolVersion: PROTOCOL_VERSION,
-        screenWidth: Math.round((view?.innerWidth ?? 1280) * dpr),
-        screenHeight: Math.round((view?.innerHeight ?? 720) * dpr),
+        // Not only our screen: the box the phone fits its picture into, per the resolution setting.
+        screenWidth: box.width,
+        screenHeight: box.height,
         densityDpi: Math.round(96 * dpr),
         codecs: [Codecs.Avc], // browsers decode H.264 everywhere; HEVC support is patchy
         wantsAudio: this.settings.audio(),

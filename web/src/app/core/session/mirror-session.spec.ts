@@ -76,6 +76,26 @@ describe('MirrorSession', () => {
       expect(payload.screenWidth).toBeGreaterThan(0);
     });
 
+    it('announces the Auto box (at least 1280 on both axes) by default', () => {
+      const s = connect();
+      const hello = decodeHello(parseSent(s.sent[0]).payload);
+      expect(hello.screenWidth).toBeGreaterThanOrEqual(1280);
+      expect(hello.screenHeight).toBeGreaterThanOrEqual(1280);
+    });
+
+    it('announces the box of the chosen resolution', () => {
+      settings.setResolution('1080p');
+      let s = connect();
+      let hello = decodeHello(parseSent(s.sent[0]).payload);
+      expect([hello.screenWidth, hello.screenHeight]).toEqual([1920, 1920]);
+
+      session.stop();
+      settings.setResolution('native');
+      s = connect();
+      hello = decodeHello(parseSent(s.sent[0]).payload);
+      expect([hello.screenWidth, hello.screenHeight]).toEqual([16384, 16384]);
+    });
+
     it('declares wantsAudio=false when audio is off', () => {
       settings.setAudio(false);
       const s = connect();

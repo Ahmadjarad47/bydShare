@@ -1,3 +1,5 @@
+using BydShare.Core.Branding;
+
 namespace BydShare.Sender;
 
 public partial class App : Application
@@ -9,10 +11,18 @@ public partial class App : Application
     public App(IServiceProvider services)
     {
         InitializeComponent();
-        UserAppTheme = AppTheme.Light;
         _services = services;
+        ApplyPalette();
+        RequestedThemeChanged += (_, _) => MainThread.BeginInvokeOnMainThread(ApplyPalette);
     }
 
     protected override Window CreateWindow(IActivationState? activationState) =>
         new(_services.GetRequiredService<MainPage>());
+
+    /// <summary>Follows the system light/dark setting using the raad-ui tokens.</summary>
+    private void ApplyPalette()
+    {
+        foreach (var (key, hex) in Palette.For(RequestedTheme == AppTheme.Dark))
+            Resources[key] = Color.FromArgb(hex);
+    }
 }

@@ -18,6 +18,7 @@ public partial class MainPage : ContentPage
     ];
 
     private readonly MirrorClient _client;
+    private ITargetProvider? _provider;
     private readonly NetworkWatcher _network;
     private CancellationTokenSource? _runCts;
     private Task _runTask = Task.CompletedTask;
@@ -38,6 +39,8 @@ public partial class MainPage : ContentPage
         InitializeComponent();
 
         _loadingSettings = true;
+        ResolutionPicker.ItemsSource = Enum.GetValues<ResolutionMode>().Select(ResolutionPolicy.Label).ToList();
+        ResolutionPicker.SelectedIndex = (int)ReceiverSettings.Resolution;
         HostEntry.Text = ReceiverSettings.LastEndpoint?.ToString()
                          ?? GatewayResolver.Resolve(AppContext) ?? "";
         AudioSwitch.IsToggled = ReceiverSettings.AudioEnabled;
@@ -56,14 +59,18 @@ public partial class MainPage : ContentPage
         {
             UpdateVideoLayout();
             // Also fine in portrait (large screens may ignore landscape): keep the card inside the page.
-            if (Root.Width > 0) Overlay.WidthRequest = Math.Min(480, Math.Max(240, Root.Width - 48));
+            if (Root.Width > 0) SettingsSheet.WidthRequest = Math.Min(520, Math.Max(240, Root.Width - 48));
         };
         UpdateVideoLayout();
 
         _network = new NetworkWatcher(AppContext);
         _network.WifiChanged += () => _client.WakeUp();
 
-        Loaded += (_, _) => StartAuto();
+        Loaded += (_, _) =>
+        {
+            StartAuto();
+            StartPulse();
+        };
         Unloaded += (_, _) => _network.Dispose();
     }
 
@@ -77,6 +84,7 @@ public partial class MainPage : ContentPage
 
     private async Task RestartAsync(ITargetProvider provider)
     {
+        _provider = provider;
         _runCts?.Cancel();
         try { await _runTask.ConfigureAwait(true); } catch (Exception) { /* previous run ended */ }
 
@@ -97,11 +105,21 @@ public partial class MainPage : ContentPage
 
     private void OnAutoClicked(object? sender, EventArgs e) => StartAuto();
 
-    private void OnAdvancedClicked(object? sender, EventArgs e) => AdvancedPanel.IsVisible = !AdvancedPanel.IsVisible;
+    private void OnAdvancedClicked(object? sender, EventArgs e) => SettingsScrim.IsVisible = true;
+
+    private void OnSettingsCloseTapped(object? sender, TappedEventArgs e) => SettingsScrim.IsVisible = false;
 
     private void OnAudioToggled(object? sender, ToggledEventArgs e)
     {
         if (!_loadingSettings) ReceiverSettings.AudioEnabled = e.Value;
+    }
+
+    private void OnResolutionChanged(object? sender, EventArgs e)
+    {
+        if (_loadingSettings || ResolutionPicker.SelectedIndex < 0) return;
+        ReceiverSettings.Resolution = (ResolutionMode)ResolutionPicker.SelectedIndex;
+        // Re-Hello: reconnecting makes the phone re-plan the picture size. Screen capture consent stays valid.
+        if (_provider != null) _ = RestartAsync(_provider);
     }
 
     private void OnDisplayModeChanged(object? sender, EventArgs e)
@@ -126,7 +144,9 @@ public partial class MainPage : ContentPage
         bool streaming = state == ConnectionState.Streaming;
         Overlay.IsVisible = !streaming;
         EdgeStrip.IsVisible = streaming;
+        if (streaming) SettingsScrim.IsVisible = false;
         if (!streaming) ControlBar.IsVisible = false;
+        if (streaming) StopPulse(); else StartPulse();
     }
 
     // ---- video layout ----
@@ -203,9 +223,9 @@ public partial class MainPage : ContentPage
         Dock.Children.Clear();
         foreach (var app in apps)
         {
-            var button = new Button { Text = app.Label, CornerRadius = 20, Padding = new Thickness(14, 0) };
-            button.SetDynamicResource(VisualElement.BackgroundColorProperty, "Primary");
-            button.SetDynamicResource(Button.TextColorProperty, "OnPrimary");
+            var button = new Button { Text = app.Label, CornerRadius = 22, HeightRequest = 56, FontFamily = "PlexSemi", Padding = new Thickness(18, 0) };
+            button.SetDynamicResource(VisualElement.BackgroundColorProperty, "HeroAccent");
+            button.SetDynamicResource(Button.TextColorProperty, "Hero");
             var package = app.Package;
             button.Clicked += (_, _) =>
             {
@@ -214,13 +234,39 @@ public partial class MainPage : ContentPage
             };
             Dock.Children.Add(button);
         }
-        Dock.IsVisible = apps.Count > 0;
+        DockPill.IsVisible = apps.Count > 0;
     }
 
     private void SendKey(KeyCode key)
     {
         _client.SendKey(key);
         ShowBar(); // keep it open while the user is using it
+    }
+
+    // ---- subtle "connecting" indicator: three dots pulsing in turn ----
+
+    private bool _pulsing;
+
+    private void StartPulse()
+    {
+        if (_pulsing) return;
+        _pulsing = true;
+        var dots = new[] { Dot1, Dot2, Dot3 };
+        var animation = new Animation();
+        for (int i = 0; i < dots.Length; i++)
+        {
+            var dot = dots[i];
+            double start = i * 0.2;
+            animation.Add(start, start + 0.4, new Animation(v => dot.Opacity = v, 0.3, 1, Easing.CubicInOut));
+            animation.Add(start + 0.4, start + 0.8, new Animation(v => dot.Opacity = v, 1, 0.3, Easing.CubicInOut));
+        }
+        animation.Commit(this, "pulse", 16, 1400, repeat: () => _pulsing);
+    }
+
+    private void StopPulse()
+    {
+        _pulsing = false;
+        this.AbortAnimation("pulse");
     }
 
     private void ShowBar()
