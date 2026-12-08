@@ -83,6 +83,7 @@ export class SettingsDialog {
   private readonly session = inject(MirrorSession);
 
   protected readonly modes: { value: DisplayMode; label: string }[] = [
+    { value: 'auto', label: 'تلقائي' },
     { value: 'fit', label: 'ملاءمة' },
     { value: 'fill', label: 'ملء' },
     { value: 'stretch', label: 'تمدد' },

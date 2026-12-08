@@ -35,6 +35,17 @@ public static class WebRouting
             _ => "application/octet-stream",
         };
 
+    /// <summary>
+    /// Pages and the legacy client have fixed (unhashed) names, so browsers must revalidate them or an updated
+    /// phone app keeps serving the old page from the car browser's cache. Hashed Angular bundles, fonts and
+    /// images may be cached.
+    /// </summary>
+    public static string CacheControl(string assetPath) =>
+        assetPath.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+        assetPath.StartsWith("legacy/", StringComparison.OrdinalIgnoreCase)
+            ? "no-cache"
+            : "public, max-age=3600";
+
     public static bool IsCompressible(string mimeType) =>
         mimeType.StartsWith("text/", StringComparison.Ordinal) ||
         mimeType.Contains("json", StringComparison.Ordinal) ||

@@ -94,6 +94,7 @@ describe('MirrorPage', () => {
     });
 
     it('fit: sizes the canvas to the video aspect inside the stage', async () => {
+      settings.setDisplayMode('fit');
       session.config.set({ codecMime: 'video/avc', width: 480, height: 1000, rotation: 0 });
       await render();
       const canvas = el.querySelector('canvas')!;
@@ -298,6 +299,7 @@ describe('MirrorPage', () => {
     });
 
     it('ignores touches on the black bars (fit mode with a narrower video)', async () => {
+      settings.setDisplayMode('fit');
       session.config.set({ codecMime: 'video/avc', width: 480, height: 1000, rotation: 0 });
       await render();
       pointer('pointerdown', 100, 250); // left of the 380..620 picture

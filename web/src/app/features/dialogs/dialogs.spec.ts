@@ -29,10 +29,10 @@ describe('SettingsDialog', () => {
     el = fixture.nativeElement;
   });
 
-  it('is titled الإعدادات and offers the three display modes', () => {
+  it('is titled الإعدادات and offers the four display modes (auto first)', () => {
     expect(el.querySelector('h2')?.textContent).toContain('الإعدادات');
     const labels = Array.from(el.querySelectorAll('mat-button-toggle')).map((t) => t.textContent?.trim());
-    expect(labels).toEqual(['تلقائي', '720p', '1080p', 'الأصلية', 'ملاءمة', 'ملء', 'تمدد']);
+    expect(labels).toEqual(['تلقائي', '720p', '1080p', 'الأصلية', 'تلقائي', 'ملاءمة', 'ملء', 'تمدد']);
   });
 
   it('choosing a display mode saves it', () => {

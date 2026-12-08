@@ -11,7 +11,7 @@ function create(storage: KeyValueStorage = new MemoryStorage()): { service: Sett
 describe('SettingsService', () => {
   it('defaults are the zero-config experience', () => {
     const { service } = create();
-    expect(service.displayMode()).toBe('fit');
+    expect(service.displayMode()).toBe('auto');
     expect(service.audio()).toBe(true);
     expect(service.host()).toBe('');
     expect(service.showStats()).toBe(false);
@@ -20,13 +20,13 @@ describe('SettingsService', () => {
   it('persists every setting and reloads it', () => {
     const storage = new MemoryStorage();
     const first = create(storage).service;
-    first.setDisplayMode('fill');
+    first.setDisplayMode('stretch');
     first.setAudio(false);
     first.setHost('  192.168.43.1:27184 ');
     first.setShowStats(true);
 
     const second = create(storage).service;
-    expect(second.displayMode()).toBe('fill');
+    expect(second.displayMode()).toBe('stretch');
     expect(second.audio()).toBe(false);
     expect(second.host()).toBe('192.168.43.1:27184');
     expect(second.showStats()).toBe(true);
@@ -35,7 +35,7 @@ describe('SettingsService', () => {
   it('ignores an invalid stored display mode', () => {
     const storage = new MemoryStorage();
     storage.setItem('byd.displayMode', 'zoom');
-    expect(create(storage).service.displayMode()).toBe('fit');
+    expect(create(storage).service.displayMode()).toBe('auto');
   });
 
   it('keeps working when storage throws (private mode)', () => {

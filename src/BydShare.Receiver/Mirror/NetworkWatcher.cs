@@ -38,7 +38,7 @@ public sealed class NetworkWatcher : IDisposable
         {
             try
             {
-                if (cm.BindProcessToNetwork(network)) _bound = network;
+                if (OperatingSystem.IsAndroidVersionAtLeast(23) && cm.BindProcessToNetwork(network)) _bound = network;
             }
             catch (Exception ex)
             {
@@ -59,7 +59,7 @@ public sealed class NetworkWatcher : IDisposable
         {
             if (_bound == null) return;
             _bound = null;
-            try { cm.BindProcessToNetwork(null); }
+            try { if (OperatingSystem.IsAndroidVersionAtLeast(23)) cm.BindProcessToNetwork(null); }
             catch (Exception ex) { BydLog.W($"Unbinding network failed: {ex.Message}"); }
         }
     }

@@ -21,26 +21,36 @@ internal sealed class AudioPlayer : IDisposable
 
     public AudioPlayer()
     {
-        var attributes = new AudioAttributes.Builder()
-            .SetUsage(AudioUsageKind.Media)!
-            .SetContentType(AudioContentType.Music)!
-            .Build()!;
-        var format = new AudioFormat.Builder()
-            .SetEncoding(Encoding.Pcm16bit)!
-            .SetSampleRate(ProtocolConstants.AudioSampleRate)!
-            .SetChannelMask(ChannelOut.Stereo)!
-            .Build()!;
-        int minBuffer = AudioTrack.GetMinBufferSize(ProtocolConstants.AudioSampleRate, ChannelOut.Stereo, Encoding.Pcm16bit);
+        int rate = ProtocolConstants.AudioSampleRate;
+        int minBuffer = AudioTrack.GetMinBufferSize(rate, ChannelOut.Stereo, Encoding.Pcm16bit);
+        int bufferBytes = Math.Max(minBuffer, ProtocolConstants.AudioChunkBytes * 4);
 
-        var builder = new AudioTrack.Builder()
-            .SetAudioAttributes(attributes)!
-            .SetAudioFormat(format)!
-            .SetBufferSizeInBytes(Math.Max(minBuffer, ProtocolConstants.AudioChunkBytes * 4))!
-            .SetTransferMode(AudioTrackMode.Stream)!;
-        if (OperatingSystem.IsAndroidVersionAtLeast(26))
-            builder.SetPerformanceMode(AudioTrackPerformanceMode.LowLatency);
-
-        _track = builder.Build();
+        if (OperatingSystem.IsAndroidVersionAtLeast(23))
+        {
+            var attributes = new AudioAttributes.Builder()
+                .SetUsage(AudioUsageKind.Media)!
+                .SetContentType(AudioContentType.Music)!
+                .Build()!;
+            var format = new AudioFormat.Builder()
+                .SetEncoding(Encoding.Pcm16bit)!
+                .SetSampleRate(rate)!
+                .SetChannelMask(ChannelOut.Stereo)!
+                .Build()!;
+            var builder = new AudioTrack.Builder()
+                .SetAudioAttributes(attributes)!
+                .SetAudioFormat(format)!
+                .SetBufferSizeInBytes(bufferBytes)!
+                .SetTransferMode(AudioTrackMode.Stream)!;
+            if (OperatingSystem.IsAndroidVersionAtLeast(26))
+                builder.SetPerformanceMode(AudioTrackPerformanceMode.LowLatency);
+            _track = builder.Build();
+        }
+        else
+        {
+#pragma warning disable CA1422 // the Builder only exists from Android 6; this constructor is the only way on 5.x
+            _track = new AudioTrack(Android.Media.Stream.Music, rate, ChannelOut.Stereo, Encoding.Pcm16bit, bufferBytes, AudioTrackMode.Stream);
+#pragma warning restore CA1422
+        }
         _track.Play();
         _thread = new Thread(PlayLoop) { IsBackground = true, Name = "BydShare.AudioPlay" };
         _thread.Start();

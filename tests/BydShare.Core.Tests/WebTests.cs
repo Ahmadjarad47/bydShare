@@ -76,6 +76,16 @@ public class WebRoutingTests
     public void MimeType(string file, string expected) => Assert.Equal(expected, WebRouting.MimeType(file));
 
     [Theory]
+    [InlineData("index.html", "no-cache")]
+    [InlineData("legacy/index.html", "no-cache")]
+    [InlineData("legacy/legacy.js", "no-cache")]
+    [InlineData("legacy/jmuxer.min.js", "no-cache")]
+    [InlineData("main-GES3C6ZK.js", "public, max-age=3600")]
+    [InlineData("fonts/plex.woff2", "public, max-age=3600")]
+    public void CacheControl_RevalidatesUnhashedPages(string asset, string expected) =>
+        Assert.Equal(expected, WebRouting.CacheControl(asset));
+
+    [Theory]
     [InlineData("text/html; charset=utf-8", true)]
     [InlineData("text/javascript; charset=utf-8", true)]
     [InlineData("application/json; charset=utf-8", true)]

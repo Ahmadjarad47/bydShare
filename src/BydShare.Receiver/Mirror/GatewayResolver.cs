@@ -27,7 +27,7 @@ public static class GatewayResolver
         if (cm == null) return null;
 
         var networks = new List<Network>();
-        if (cm.ActiveNetwork is { } active) networks.Add(active);
+        if (OperatingSystem.IsAndroidVersionAtLeast(23) && cm.ActiveNetwork is { } active) networks.Add(active);
 #pragma warning disable CA1422 // AllNetworks is deprecated but is the only way to see non-default Wi-Fi networks
         networks.AddRange(cm.GetAllNetworks() ?? []);
 #pragma warning restore CA1422

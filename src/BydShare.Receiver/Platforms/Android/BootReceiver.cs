@@ -34,7 +34,7 @@ public class BootReceiver : BroadcastReceiver
             BydLog.E("Boot launch failed", ex);
         }
 
-        if (BootLaunchPolicy.ShouldPostFallbackNotification((int)Build.VERSION.SdkInt, Settings.CanDrawOverlays(context)))
+        if (BootLaunchPolicy.ShouldPostFallbackNotification((int)Build.VERSION.SdkInt, !OperatingSystem.IsAndroidVersionAtLeast(23) || Settings.CanDrawOverlays(context)))
             PostOpenNotification(context, launch);
     }
 

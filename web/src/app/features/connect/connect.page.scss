@@ -107,6 +107,17 @@
   inset-inline-end: 16px;
 }
 
+// Small link to the lightweight client (for old car browsers); deliberately unobtrusive.
+.lite-link {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-start: 16px;
+  font-size: 13px;
+  color: var(--byd-on-hero);
+  opacity: 0.55;
+  text-decoration: underline;
+}
+
 .credit {
   position: absolute;
   inset-block-end: 14px;

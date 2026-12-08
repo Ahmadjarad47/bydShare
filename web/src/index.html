@@ -12,6 +12,27 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <!-- IBM Plex Sans Arabic is bundled (see styles.scss): no network access needed. -->
+  <!-- Old browsers (e.g. a car head-unit) cannot run the module bundle: send them to the lightweight ES5 client.
+       Relative to <base href>, so it works on both ports. ?full=1 (or the session flag, set by the legacy page's
+       "full version" link) keeps a modern browser here even if the bundle is slow. -->
+  <script nomodule>location.replace('legacy/index.html');</script>
+  <script>
+    (function () {
+      var asked = /[?&]full=1/.test(location.search);
+      var forced = asked;
+      try {
+        if (asked) sessionStorage.setItem('bydFull', '1');
+        forced = forced || sessionStorage.getItem('bydFull') === '1';
+      } catch (e) {}
+      var toLegacy = function () { if (!window.__bydStarted) location.replace('legacy/index.html'); };
+      // A SyntaxError before the bundle started means this browser cannot parse it.
+      window.onerror = function (msg, src, line, col, err) {
+        if (!forced && !window.__bydStarted && ((err && err.name === 'SyntaxError') || /SyntaxError/.test(String(msg)))) toLegacy();
+      };
+      // Generous, and only when the bundle has not even started executing (a slow load is not a reason to leave).
+      if (!forced) setTimeout(toLegacy, 8000);
+    })();
+  </script>
   <style>
     /* Loading screen shown until Angular bootstraps (kept tiny and dependency-free). */
     .boot {

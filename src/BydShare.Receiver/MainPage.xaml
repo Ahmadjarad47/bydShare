@@ -106,7 +106,7 @@
                             <Switch x:Name="AudioSwitch" Grid.Column="1" OnColor="{DynamicResource Primary}" Toggled="OnAudioToggled" />
                         </Grid>
 
-                        <Button Text="السماح بالتشغيل التلقائي عند الإقلاع" Style="{StaticResource SoftButton}" Clicked="OnOverlayPermissionClicked" />
+                        <Button Text="السماح بالتشغيل التلقائي عند الإقلاع" Style="{StaticResource SoftButton}" Clicked="OnOverlayPermissionClicked" x:Name="OverlayPermissionButton" />
                     </VerticalStackLayout>
                 </ScrollView>
             </Border>

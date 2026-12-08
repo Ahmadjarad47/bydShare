@@ -85,7 +85,7 @@ export class SettingsService {
 
   private readMode(): DisplayMode {
     const stored = this.read(KEYS.mode);
-    return DISPLAY_MODES.find((m) => m === stored) ?? 'fit';
+    return DISPLAY_MODES.find((m) => m === stored) ?? 'auto'; // default: adapts to the screen (full screen without distortion when the shapes allow)
   }
 
   private read(key: string): string | null {

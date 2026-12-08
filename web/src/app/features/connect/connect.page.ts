@@ -39,6 +39,7 @@ import { SettingsDialog } from '../dialogs/settings.dialog';
     <button class="btn btn--ghost big settings" (click)="openSettings()">
       <app-icon name="settings" [size]="20" /><span>الإعدادات</span>
     </button>
+    <a class="lite-link" href="legacy/index.html">النسخة الخفيفة</a>
     <p class="credit">تطوير: أحمد جراد (Ahmad Jarad)</p>
   `,
   styleUrl: './connect.page.scss',

@@ -1,5 +1,5 @@
 import { BackoffPolicy } from './net/backoff';
-import { mapTouch, MoveThrottle, NormalizedPoint, placeVideo } from './display/display-mode';
+import { mapTouch, MoveThrottle, NormalizedPoint, placeVideo, resolveMode } from './display/display-mode';
 import { TouchTracker } from './input/touch-tracker';
 import { ChunkPool, JitterBuffer } from './audio/jitter-buffer';
 import { Ema, StatsCalculator } from './stats/stats-calculator';
@@ -55,6 +55,21 @@ describe('display placement', () => {
 
   it('stretch is the whole container', () => {
     expect(placeVideo('stretch', 800, 600, 16, 9)).toEqual({ x: 0, y: 0, width: 800, height: 600 });
+  });
+
+  it('auto fills when the shapes are close and fits when they are far apart (never distorts)', () => {
+    // landscape phone (2712x1220 ~ 2.22) on a 16:9 car screen: ~20% crop -> fill, no bars
+    expect(resolveMode('auto', 1920, 1080, 2712, 1220)).toBe('fill');
+    const r = placeVideo('auto', 1920, 1080, 2712, 1220);
+    expect(r.height).toBeCloseTo(1080);
+    expect(r.width / r.height).toBeCloseTo(2712 / 1220);
+    // portrait phone on a wide screen: filling would hide most of it -> fit
+    expect(resolveMode('auto', 1920, 1080, 560, 1280)).toBe('fit');
+    expect(placeVideo('auto', 1920, 1080, 560, 1280).height).toBeCloseTo(1080);
+    // explicit modes are untouched
+    expect(resolveMode('stretch', 1, 1, 9, 1)).toBe('stretch');
+    // same shape: fills exactly
+    expect(placeVideo('auto', 1280, 720, 1920, 1080)).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
   });
 
   it('degenerate sizes return the container', () => {

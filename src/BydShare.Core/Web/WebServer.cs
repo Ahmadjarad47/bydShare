@@ -172,7 +172,7 @@ public sealed class WebServer
         bool gzip = request.AcceptsGzip && WebRouting.IsCompressible(mime);
         if (gzip) body = _gzipCache.GetOrAdd(asset, _ => Compress(body));
 
-        var cache = asset == WebRouting.IndexFile ? "no-cache" : "public, max-age=3600";
+        var cache = WebRouting.CacheControl(asset);
         var head = new StringBuilder()
             .Append("HTTP/1.1 200 OK\r\n")
             .Append($"Content-Type: {mime}\r\n")

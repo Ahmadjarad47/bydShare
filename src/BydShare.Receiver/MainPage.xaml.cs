@@ -37,6 +37,7 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
+        OverlayPermissionButton.IsVisible = OperatingSystem.IsAndroidVersionAtLeast(23); // the overlay permission screen exists from Android 6
 
         _loadingSettings = true;
         ResolutionPicker.ItemsSource = Enum.GetValues<ResolutionMode>().Select(ResolutionPolicy.Label).ToList();
@@ -134,6 +135,7 @@ public partial class MainPage : ContentPage
 
     private void OnOverlayPermissionClicked(object? sender, EventArgs e)
     {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(23)) return;
         var context = AppContext;
         var intent = new Intent(Settings.ActionManageOverlayPermission, Android.Net.Uri.Parse("package:" + context.PackageName))
             .AddFlags(ActivityFlags.NewTask);

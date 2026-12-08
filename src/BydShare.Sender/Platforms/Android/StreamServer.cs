@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Threading.Channels;
 using BydShare.Core;
 using BydShare.Core.Web;
@@ -145,13 +146,71 @@ internal sealed class StreamServer
             while (!ct.IsCancellationRequested)
             {
                 var client = await listener.AcceptTcpClientAsync(ct).ConfigureAwait(false);
-                _ = OfferAsync(new TcpConnection(client), ct);
+                _ = OfferTcpAsync(client, ct);
             }
         }
         catch (Exception) when (ct.IsCancellationRequested) { }
         finally
         {
             listener.Stop();
+        }
+    }
+
+    /// <summary>
+    /// Peeks the first byte (nothing is consumed). A browser typed at this port sends an HTTP request line, which can
+    /// never start a packet (types are 1..14): it is answered with a redirect to the web port and never reaches the
+    /// handshake or the arbiter. Anything else goes to <see cref="OfferAsync"/> untouched.
+    /// </summary>
+    private async Task OfferTcpAsync(TcpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var first = new byte[1];
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(HandshakeTimeout);
+            int n = await client.Client.ReceiveAsync(first, SocketFlags.Peek, timeout.Token).ConfigureAwait(false);
+            if (n == 1 && NativePortRedirect.LooksLikeHttp(first[0]))
+            {
+                await RedirectToWebAsync(client, timeout.Token).ConfigureAwait(false);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            BydLog.W($"tcp probe failed: {ex.Message}");
+            client.Dispose();
+            return;
+        }
+        await OfferAsync(new TcpConnection(client), ct).ConfigureAwait(false);
+    }
+
+    private async Task RedirectToWebAsync(TcpClient client, CancellationToken ct)
+    {
+        try
+        {
+            var stream = client.GetStream();
+            var head = new StringBuilder();
+            var buf = new byte[1024];
+            while (!head.ToString().Contains("\r\n\r\n", StringComparison.Ordinal) && head.Length < HttpRequest.MaxHeadBytes)
+            {
+                int n = await stream.ReadAsync(buf, ct).ConfigureAwait(false);
+                if (n == 0) return;
+                head.Append(Encoding.ASCII.GetString(buf, 0, n));
+            }
+            var host = NativePortRedirect.ExtractHost(head.ToString())
+                       ?? (client.Client.LocalEndPoint as IPEndPoint)?.Address.MapToIPv4().ToString()
+                       ?? "localhost";
+            BydLog.D("HTTP request on the native port: redirecting to the web port");
+            await stream.WriteAsync(NativePortRedirect.BuildResponse(host, _webPort), ct).ConfigureAwait(false);
+            await Task.Delay(200, CancellationToken.None).ConfigureAwait(false); // let the browser read it before the FIN
+        }
+        catch (Exception ex)
+        {
+            BydLog.D($"native-port redirect failed: {ex.Message}");
+        }
+        finally
+        {
+            client.Dispose();
         }
     }
 

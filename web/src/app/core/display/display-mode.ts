@@ -1,8 +1,27 @@
 /** Letterbox placement and touch mapping (port of BydShare.Core Letterbox / TouchMapper / MoveThrottle). */
 
-export type DisplayMode = 'fit' | 'fill' | 'stretch';
+export type DisplayMode = 'auto' | 'fit' | 'fill' | 'stretch';
 
-export const DISPLAY_MODES: readonly DisplayMode[] = ['fit', 'fill', 'stretch'];
+export const DISPLAY_MODES: readonly DisplayMode[] = ['auto', 'fit', 'fill', 'stretch'];
+
+/** 'auto' fills the screen (no bars, no distortion) when at most this share of the picture would be cropped. */
+export const AUTO_MAX_CROP = 0.25;
+
+/**
+ * Resolves 'auto' for the current screen and picture: 'fill' when the shapes are close (e.g. a landscape phone on
+ * a wide car screen: full screen, edges cropped slightly), otherwise 'fit' (e.g. a portrait phone on a wide screen,
+ * where filling would hide most of the picture). Other modes are returned unchanged. Never distorts.
+ */
+export function resolveMode(
+  mode: DisplayMode, containerW: number, containerH: number, videoW: number, videoH: number,
+): Exclude<DisplayMode, 'auto'> {
+  if (mode !== 'auto') return mode;
+  if (containerW <= 0 || containerH <= 0 || videoW <= 0 || videoH <= 0) return 'fill';
+  const screen = containerW / containerH;
+  const picture = videoW / videoH;
+  const crop = 1 - Math.min(screen, picture) / Math.max(screen, picture);
+  return crop <= AUTO_MAX_CROP ? 'fill' : 'fit';
+}
 
 export interface Rect {
   x: number;
@@ -14,6 +33,7 @@ export interface Rect {
 /** The rect the video occupies in container coordinates (may extend past the container for 'fill'). */
 export function placeVideo(mode: DisplayMode, containerW: number, containerH: number, videoW: number, videoH: number): Rect {
   const whole: Rect = { x: 0, y: 0, width: Math.max(containerW, 0), height: Math.max(containerH, 0) };
+  mode = resolveMode(mode, containerW, containerH, videoW, videoH);
   if (containerW <= 0 || containerH <= 0 || videoW <= 0 || videoH <= 0 || mode === 'stretch') return whole;
 
   const sx = containerW / videoW;
