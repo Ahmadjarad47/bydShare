@@ -4,7 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-### Added
+## [0.1.0] - 2026-12-08
+
+First public, **early release**. 720 automated tests pass (65 protocol, 311 core, 344 web). The phone app and both web receivers were tested on a real phone (Xiaomi, Android 16): about 30 fps with motion, ~50 ms of playback buffer, two-screen takeover without dropouts. The native screen app is **not yet validated on a real car head unit**.
+
+### Added (car browser support)
+
+- **Lightweight web client** (`/legacy/`, strict ES5, MSE via jmuxer) for old car browsers: video, touch, Back / Home / Recents, volume, sound, busy / takeover screen and a diagnostics line (tap the logo). The full version sends old browsers there automatically (`nomodule` and a boot watchdog); both versions link to each other.
+- **Auto display mode** (default, both web versions): fills the screen without distortion when the shapes are close and shows the whole picture when they are far apart; re-evaluated on every resize and rotation.
+- **Port 27183 redirects browsers** to the web version instead of returning an empty response.
+- **Screen app runs on Android 5.0+** (was 7.0): every newer API is version-guarded.
+- Pages and the lightweight client are served with `Cache-Control: no-cache`, so an updated phone app is picked up immediately.
+- **Session arbitration:** the active screen keeps the stream; another screen gets a "phone is showing on another screen" page with a **Show here** button and retries quietly; only one browser tab connects at a time.
+
+### Added (UI and readiness)
 
 - **New logo, splash screens and UI** across the phone app, the screen app and the web receiver (raad-ui design system, IBM Plex Sans Arabic bundled for the apps, vector line icons, light/dark themes).
 - Automated guard (ResourceKeyGuardTests) that fails on unknown resource keys and on literal-key Resources indexers in both MAUI apps; all code lookups go through AppResources.
@@ -21,28 +34,24 @@ All notable changes to this project are documented here. The format follows [Kee
 - Screen app: boot receiver no longer exported, full-screen-intent fallback notification where background starts are blocked, Android 16 large-screen orientation opt-out, hotspot network binding, no activity-bound services.
 - Phone app: edge-to-edge safe areas, "restricted settings" guidance for the accessibility service, non-blocking service shutdown, Quick Settings tile updates on the main thread.
 
-## [0.1.0] - 2026-12-08
+### Added (core features)
 
-First public, **early release**. Built and covered by automated tests (59 protocol, 280 core, 266 web); **not yet validated on real phones or car screens**.
-
-### Added
-
-- **Screen mirroring** from an Android phone (Android 10+) to an Android screen (Android 7+): `MediaProjection` + hardware `MediaCodec` encoder (H.264 / HEVC) and hardware decoder, over the phone's hotspot (TCP 27183, protocol v2).
+- **Screen mirroring** from an Android phone (Android 10+) to an Android screen (Android 5+): `MediaProjection` + hardware `MediaCodec` encoder (H.264 / HEVC) and hardware decoder, over the phone's hotspot (TCP 27183, protocol v2).
 - **Touch control** through an accessibility service (tap, long-press, drag, best-effort pinch), plus Back / Home / Recents, volume control and text input from the car screen.
 - **Audio** streaming with `AudioPlaybackCapture` to a low-latency `AudioTrack` (PCM16 48 kHz stereo) with a jitter buffer.
 - **Auto-connect:** gateway, NSD (`_bydshare._tcp`), last used address; endless reconnect with capped backoff; start at boot; "tap to start casting" heads-up notification and Quick Settings tile on the phone.
 - **Adaptive bitrate** (AIMD, 2-20 Mbps) with Auto / High / Balanced / Saver presets, honouring the encoder's range.
-- **Rotation handling** (debounced encoder restart with a new `Config`), display modes (Fit / Fill / Stretch), optional force-landscape overlay.
+- **Rotation handling** (debounced encoder restart with a new `Config`), display modes (Auto / Fit / Fill / Stretch), optional force-landscape overlay.
 - **Quick-launch dock** (Google Maps, Waze, YouTube, Spotify, Phone), shown only for installed apps.
 - **Web receiver** (Angular 22 + Angular Material 3, zoneless, signals): served by the phone over HTTP (27184) and HTTPS with an on-device self-signed certificate (27185); WebCodecs with an MSE fallback; dark mode; Arabic RTL; zero-configuration flow.
-- **Reliability:** newest connection wins, handshake / idle timeouts, TCP keep-alive, dead-link detection on both receivers, key-frame gating and recovery, encoder configure fallbacks, safe abort/dispose handling.
+- **Reliability:** session arbitration (see above), handshake / idle timeouts, TCP keep-alive, dead-link detection on both receivers, key-frame gating and recovery, encoder configure fallbacks, safe abort/dispose handling.
 - **Diagnostics:** stats overlay (resolution, codec, fps, Mbps, RTT, decode time, drops, audio buffer).
 - Keep-awake wake lock with battery policy, automatic release of an idle projection, Android 13+ notification permission handling.
 - Arabic and English user manuals, `build.ps1` (tests, web build, signed release APKs, `dist/`), CI workflow.
 
 ### Known limitations
 
-- No real-device validation or benchmarks yet; latency figures are design goals.
+- Not yet validated on a real car head unit; no formal latency benchmarks yet.
 - No pairing or encryption on the native TCP channel; HTTPS uses a self-signed certificate (see [SECURITY.md](SECURITY.md)).
 - Navigation-guidance audio and DRM-protected apps cannot be captured (Android restrictions).
 - Text input appends only (no delete or cursor movement).

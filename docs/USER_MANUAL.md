@@ -1,6 +1,6 @@
 # BydShare User Manual
 
-> **Early release (v0.1.0):** the project builds and passes its automated tests, but it has **not yet been tested on real phones or car screens**. This manual describes what the apps are designed to do. Feedback and field reports are very welcome via [Issues](https://github.com/Ahmadjarad47/bydShare/issues).
+> **Early release (v0.1.0):** the phone app and the web receivers were tested on a real phone; the native screen app has **not yet been tested on a real car screen**. This manual describes what the apps are designed to do. Feedback and field reports are very welcome via [Issues](https://github.com/Ahmadjarad47/bydShare/issues).
 
 **Arabic (primary):** [دليل المستخدم](USER_MANUAL.ar.md) · **Project home:** [README](../README.md) · **Developer:** Ahmad Jarad ([@Ahmadjarad47](https://github.com/Ahmadjarad47))
 
@@ -255,6 +255,9 @@ The phone generates its own **self-signed security certificate**, so the browser
 | **No sound** | Audio off on one side; recording permission missing; the app blocks capture; web: "Play audio" not tapped | Enable audio on both phone and screen, grant the permission, tap "Play audio" on web. Navigation voice cannot be captured: use car Bluetooth |
 | **Touch does not work** | Accessibility service not enabled | Enable the BydShare service from "Touch control" in the phone app. Re-enable it if the system stopped it (battery saver) |
 | **Accessibility service greyed out / "restricted setting"** (Android 13+, sideloaded APK) | Android blocks sensitive settings for apps installed outside a store | In the phone app tap **Open App info** → tap **⋮** (top corner) → **Allow restricted settings** → go back and enable the BydShare service |
+| **Blank page in the car browser** (`http://<phone-ip>:27184`) | The built-in browser is too old for the full web version | It switches to the lightweight version automatically; you can also open `http://<phone-ip>:27184/legacy/index.html` directly. Tap the logo there to see the browser and Android version. With Edge / Brave use `https://<phone-ip>:27185` for the best performance |
+| **`ERR_EMPTY_RESPONSE` on port 27183** | 27183 is for the screen app, not the browser | The phone now redirects browsers to 27184; use 27184 (http) or 27185 (https) |
+| **Black bars around the picture** | The phone and the screen have different shapes | Display mode **Auto** (default) fills the screen when the shapes are close; turn the phone sideways or enable **Force landscape** to fill a wide car screen |
 | **Only "share one app" is offered** | Recent Android versions suggest sharing a single app | Pick **entire screen** in the capture prompt; BydShare requests it by default on Android 14+ |
 | **A DRM app is black** | System restriction to protect content | No fix: this is intended by the protected app |
 | **No "tap to start" notification** | Notification permission denied (Android 13+); battery optimisation | Tap **Enable notifications** in the phone app; exclude BydShare from battery optimisation. Or start casting from the button or the Quick Settings tile |

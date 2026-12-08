@@ -17,7 +17,7 @@
 
 </div>
 
-> **Early release (v0.1.0): feedback welcome.** The apps build and the automated test suites pass, but BydShare has **not yet been tested on real phones or car screens**. Expect rough edges and please [report what you find](https://github.com/Ahmadjarad47/bydShare/issues/new/choose).
+> **Early release (v0.1.0): feedback welcome.** All 720 automated tests pass and the phone app plus both web receivers were tested on a real phone (Xiaomi, Android 16): about 30 fps with motion, ~50 ms of playback buffer, two-screen takeover without dropouts. The native screen app has **not yet been validated on a real car head unit**. Expect rough edges and please [report what you find](https://github.com/Ahmadjarad47/bydShare/issues/new/choose).
 
 ## Why
 
@@ -36,7 +36,7 @@ Everything runs **locally between your two devices**: no internet, no cloud, no 
 | **Adaptive bitrate & resolution** | AIMD controller (2-20 Mbps) with Auto / High / Balanced / Saver presets; resolution Auto / 720p / 1080p / Native chosen on the receiver |
 | **Rotation & display modes** | Re-configures on rotation; Fit / Fill / Stretch with correct touch mapping |
 | **Car controls** | Back / Home / Recents, volume, text input, quick-launch dock (Maps, Waze, YouTube, Spotify, Phone) |
-| **Web receiver** | Angular Material app served by the phone itself (HTTP 27184, HTTPS 27185): WebCodecs with an MSE fallback |
+| **Web receiver** | Angular Material app served by the phone itself (HTTP 27184, HTTPS 27185): WebCodecs with an MSE fallback, plus a lightweight ES5 page (`/legacy/`) that old car browsers are sent to automatically |
 | **Reliability** | "Newest connection wins", handshake and idle timeouts, dead-link detection, key-frame recovery, encoder fallbacks |
 | **Diagnostics** | Stats overlay: resolution, fps, Mbps, RTT, decode time, dropped frames, audio buffer |
 | **Bilingual UI** | Arabic-first (RTL) interfaces with light/dark themes; English and Arabic documentation |
@@ -134,9 +134,9 @@ These are **design goals, not measured results** (no real-device benchmarks yet)
 
 | Suite | Tests | Run |
 |---|---|---|
-| Protocol (xUnit) | 59 | `dotnet test tests/BydShare.Protocol.Tests` |
-| Core (xUnit) | 280 | `dotnet test tests/BydShare.Core.Tests` |
-| Web (Vitest) | 266 | `cd web && npx ng test --watch=false` |
+| Protocol (xUnit) | 65 | `dotnet test tests/BydShare.Protocol.Tests` |
+| Core (xUnit) | 311 | `dotnet test tests/BydShare.Core.Tests` |
+| Web (Vitest) | 344 | `cd web && npx ng test --watch=false` |
 
 Android-specific code (services, codecs, accessibility) is not covered by automated tests yet.
 
