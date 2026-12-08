@@ -28,7 +28,7 @@ export class MemoryStorage implements KeyValueStorage {
   }
 }
 
-const KEYS = { mode: 'byd.displayMode', audio: 'byd.audio', host: 'byd.host', stats: 'byd.stats' } as const;
+const KEYS = { mode: 'byd.displayMode', audio: 'byd.audio', host: 'byd.host', stats: 'byd.stats', tip: 'byd.secureTipDismissed' } as const;
 
 /** User preferences, persisted across visits. Defaults are the zero-config experience. */
 @Injectable({ providedIn: 'root' })
@@ -40,6 +40,14 @@ export class SettingsService {
   /** Optional manual phone address ("ip" or "ip:port"); empty means "the host that served this page". */
   readonly host = signal(this.read(KEYS.host) ?? '');
   readonly showStats = signal(this.read(KEYS.stats) === 'on');
+
+  /** The "use https" tip was dismissed (it stays hidden afterwards). */
+  readonly secureTipDismissed = signal(this.read(KEYS.tip) === 'yes');
+
+  dismissSecureTip(): void {
+    this.secureTipDismissed.set(true);
+    this.write(KEYS.tip, 'yes');
+  }
 
   setDisplayMode(mode: DisplayMode): void {
     this.displayMode.set(mode);

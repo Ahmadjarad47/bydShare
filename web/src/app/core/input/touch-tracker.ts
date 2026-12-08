@@ -12,7 +12,8 @@ export class TouchTracker {
   static readonly MOVE_INTERVAL_MS = 1000 / 120;
 
   private readonly slots = new Map<number, number>(); // DOM pointerId -> protocol id
-  private readonly throttle = new MoveThrottle(TouchTracker.MOVE_INTERVAL_MS);
+  // One throttle per pointer slot: a shared one starves the second finger of a pinch.
+  private readonly throttles = Array.from({ length: TouchTracker.MAX_POINTERS }, () => new MoveThrottle(TouchTracker.MOVE_INTERVAL_MS));
 
   constructor(private readonly sink: TouchSink) {}
 
@@ -24,14 +25,14 @@ export class TouchTracker {
     if (this.slots.has(domId)) return;
     const slot = this.freeSlot();
     if (slot < 0) return; // more fingers than the protocol supports
-    if (this.slots.size === 0) this.throttle.reset();
+    this.throttles[slot].reset();
     this.slots.set(domId, slot);
     this.sink(TouchAction.Down, slot, x, y);
   }
 
   move(domId: number, x: number, y: number, timeMs: number): void {
     const slot = this.slots.get(domId);
-    if (slot === undefined || !this.throttle.allow(timeMs)) return;
+    if (slot === undefined || !this.throttles[slot].allow(timeMs)) return;
     this.sink(TouchAction.Move, slot, x, y);
   }
 

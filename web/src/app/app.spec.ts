@@ -4,12 +4,16 @@ import { App } from './app';
 import { MirrorSession } from './core/session/mirror-session';
 import { ConnectPage } from './features/connect/connect.page';
 import { MirrorPage } from './features/mirror/mirror.page';
+import { SecureTip } from './features/tip/secure-tip';
 
 @Component({ selector: 'app-connect-page', template: '<p class="connect">waiting</p>' })
 class StubConnect {}
 
 @Component({ selector: 'app-mirror-page', template: '<p class="mirror">video</p>' })
 class StubMirror {}
+
+@Component({ selector: 'app-secure-tip', template: '' })
+class StubTip {}
 
 describe('App', () => {
   const streaming = signal(false);
@@ -19,7 +23,7 @@ describe('App', () => {
     streaming.set(false);
     session.start.mockClear();
     TestBed.configureTestingModule({ providers: [{ provide: MirrorSession, useValue: session }] });
-    TestBed.overrideComponent(App, { remove: { imports: [ConnectPage, MirrorPage] }, add: { imports: [StubConnect, StubMirror] } });
+    TestBed.overrideComponent(App, { remove: { imports: [ConnectPage, MirrorPage, SecureTip] }, add: { imports: [StubConnect, StubMirror, StubTip] } });
   });
 
   it('connects by itself on load (zero configuration)', () => {

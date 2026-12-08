@@ -4,6 +4,7 @@ using Android.Content.PM;
 using Android.Media.Projection;
 using Android.OS;
 using BydShare.Core;
+using BydShare.Core.Web;
 
 namespace BydShare.Sender.Cast;
 
@@ -26,7 +27,7 @@ public class ScreenCastService : Service
     private const int NotificationId = 4201;
     private static readonly TimeSpan IdleCheckInterval = TimeSpan.FromSeconds(15);
 
-    private readonly ProjectionGate _gate = new();
+    private readonly AsyncGate<ProjectionContext> _gate = new();
     private readonly Handler _main = new(Looper.MainLooper!);
     private MediaProjection? _projection;
     private ProjectionCallback? _callback;
@@ -106,7 +107,9 @@ public class ScreenCastService : Service
         _wakeLock = new CastWakeLock(this);
         var session = new ClientSession(() => ScreenMetrics.Get(this), new AccessibilityInjectorProxy(),
             new AndroidRemoteControl(), _screenWatcher);
-        _server = new StreamServer(session, _gate, _consent.ShowConsentNeeded, new AndroidAssetSource());
+        var tlsPath = Path.Combine(FilesDir!.AbsolutePath, "web-tls.pfx");
+        _server = new StreamServer(session, _gate, _consent.ShowConsentNeeded, new AndroidAssetSource(),
+            () => SelfSignedCertificate.LoadOrCreate(tlsPath));
         _server.SessionStarted += OnReceiverConnected;
         _server.SessionEnded += OnReceiverLeft;
 
@@ -114,6 +117,8 @@ public class ScreenCastService : Service
         var ct = _cts.Token;
         var server = _server;
         _serverTask = Task.Run(() => server.RunAsync(ct), CancellationToken.None);
+        _ = _serverTask.ContinueWith(t => BydLog.E("Stream server stopped unexpectedly", t.Exception?.GetBaseException()),
+            TaskContinuationOptions.OnlyOnFaulted);
 
         _nsd = new NsdRegistrar(this);
         _nsd.Register(BydShare.Protocol.ProtocolConstants.DefaultPort);
@@ -122,7 +127,9 @@ public class ScreenCastService : Service
 
     private void BeginProjection()
     {
-        EndProjection(); // a fresh consent replaces any previous projection
+        // A fresh consent replaces an existing projection. When there is none, do NOT end anything: a receiver that
+        // connected first is waiting for exactly this grant and must not be aborted.
+        if (_projection != null) EndProjection();
 
         var grant = ProjectionGrant.Take() ?? throw new InvalidOperationException("No projection consent available");
         var manager = (MediaProjectionManager)GetSystemService(MediaProjectionService)!;

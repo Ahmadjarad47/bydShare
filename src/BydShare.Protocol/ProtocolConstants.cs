@@ -6,6 +6,9 @@ public static class ProtocolConstants
 
     /// <summary>HTTP + WebSocket port serving the web receiver (same packets as the TCP protocol).</summary>
     public const int WebPort = 27184;
+
+    /// <summary>Optional HTTPS twin of <see cref="WebPort"/> (self-signed): browsers only enable WebCodecs in secure contexts.</summary>
+    public const int WebSecurePort = 27185;
     public const string NsdServiceType = "_bydshare._tcp";
     public const int ProtocolVersion = 2;
     public const int HeaderSize = 14;

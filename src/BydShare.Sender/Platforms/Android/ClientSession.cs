@@ -11,6 +11,9 @@ internal sealed class ClientSession
     /// <summary>Browsers decode slower than MediaCodec, so web sessions use a lower bitrate ceiling.</summary>
     public const int WebBitrateCeilingBps = 8_000_000;
 
+    /// <summary>Receivers ping every 2 s; this much silence means the receiver is gone.</summary>
+    public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(6);
+
     private readonly Func<ScreenSize> _phoneScreen;
     private readonly IInputInjector _input;
     private readonly IRemoteControl _remote;
@@ -56,7 +59,8 @@ internal sealed class ClientSession
         var phone = _phoneScreen();
 
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        using var reconfigureLock = new SemaphoreSlim(1, 1);
+        // Not disposed on purpose: a late screen-change callback may still reach it after the session ended.
+        var reconfigureLock = new SemaphoreSlim(1, 1);
         VideoPipeline? pipeline = null;
         AudioStreamer? audio = null;
         Action? onScreenChanged = null;
@@ -74,7 +78,7 @@ internal sealed class ClientSession
             PublishStreaming(pipeline, audio != null);
 
             var activePipeline = pipeline;
-            onScreenChanged = () => _ = Task.Run(() => ReconfigureAsync(activePipeline, hello, info, mime, reconfigureLock, audio != null, sessionCts.Token));
+            onScreenChanged = () => _ = ObserveAsync(Task.Run(() => ReconfigureAsync(activePipeline, hello, info, mime, reconfigureLock, audio != null, sessionCts.Token)));
             _screenWatcher.Changed += onScreenChanged;
 
             var sendTask = Task.Run(() => activePipeline.Sender.RunAsync(sessionCts.Token), CancellationToken.None);
@@ -128,6 +132,14 @@ internal sealed class ClientSession
         }
     }
 
+    /// <summary>Fire-and-forget helper: logs instead of leaving a faulted task unobserved.</summary>
+    private static async Task ObserveAsync(Task task)
+    {
+        try { await task.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { BydLog.W($"Background task failed: {ex.Message}"); }
+    }
+
     private static void PublishStreaming(VideoPipeline p, bool audio) =>
         CastStatus.Set(CastState.Streaming,
             $"جارٍ البث {p.Width}x{p.Height} ({(p.Mime == Codecs.Hevc ? "HEVC" : "H.264")}){(audio ? " + صوت" : "")}");
@@ -138,40 +150,62 @@ internal sealed class ClientSession
         await writer.WriteAsync(PacketType.AppList, new AppListPayload(installed).Serialize(), ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Reads receiver packets. Receivers ping every 2 s, so a receiver that sends nothing for
+    /// <see cref="IdleTimeout"/> is gone (e.g. the car was switched off) and the session ends.
+    /// </summary>
     private async Task ReadLoopAsync(PacketReader reader, PacketWriter writer, VideoPipeline pipeline, CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested)
+        var watch = new StalenessTracker(IdleTimeout);
+        watch.Touch(Environment.TickCount64);
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var timer = new Timer(_ =>
         {
-            using var packet = await reader.ReadAsync(ct).ConfigureAwait(false);
-            if (packet == null) return;
+            if (!watch.IsStale(Environment.TickCount64)) return;
+            BydLog.W("Receiver silent: ending the session");
+            try { idle.Cancel(); } catch (ObjectDisposedException) { }
+        }, null, 1000, 1000);
 
-            switch (packet.Type)
+        try
+        {
+            while (!idle.IsCancellationRequested)
             {
-                case PacketType.RequestKeyframe:
-                    pipeline.RequestKeyFrame();
-                    break;
-                case PacketType.Ping:
-                    await writer.WriteAsync(PacketType.Pong, PacketFlags.None, packet.PtsUs,
-                        packet.Buffer.AsMemory(0, packet.Length), ct).ConfigureAwait(false);
-                    break;
-                case PacketType.Touch:
-                    _input.OnTouch(TouchPayload.Parse(packet.Payload));
-                    break;
-                case PacketType.Key:
-                    HandleKey(KeyPayload.Parse(packet.Payload));
-                    break;
-                case PacketType.Text:
-                    _input.OnText(TextPayload.Parse(packet.Payload));
-                    break;
-                case PacketType.LaunchApp:
-                    _remote.LaunchApp(LaunchAppPayload.Parse(packet.Payload).Package);
-                    break;
-                case PacketType.Bye:
-                    return;
-                default:
-                    BydLog.W($"Ignoring packet {packet.Type}");
-                    break;
+                using var packet = await reader.ReadAsync(idle.Token).ConfigureAwait(false);
+                if (packet == null) return;
+                watch.Touch(Environment.TickCount64);
+
+                switch (packet.Type)
+                {
+                    case PacketType.RequestKeyframe:
+                        pipeline.RequestKeyFrame();
+                        break;
+                    case PacketType.Ping:
+                        await writer.WriteAsync(PacketType.Pong, PacketFlags.None, packet.PtsUs,
+                            packet.Buffer.AsMemory(0, packet.Length), idle.Token).ConfigureAwait(false);
+                        break;
+                    case PacketType.Touch:
+                        _input.OnTouch(TouchPayload.Parse(packet.Payload));
+                        break;
+                    case PacketType.Key:
+                        HandleKey(KeyPayload.Parse(packet.Payload));
+                        break;
+                    case PacketType.Text:
+                        _input.OnText(TextPayload.Parse(packet.Payload));
+                        break;
+                    case PacketType.LaunchApp:
+                        _remote.LaunchApp(LaunchAppPayload.Parse(packet.Payload).Package);
+                        break;
+                    case PacketType.Bye:
+                        return;
+                    default:
+                        BydLog.W($"Ignoring packet {packet.Type}");
+                        break;
+                }
             }
+        }
+        catch (OperationCanceledException) when (idle.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            // idle timeout: just end the session
         }
     }
 

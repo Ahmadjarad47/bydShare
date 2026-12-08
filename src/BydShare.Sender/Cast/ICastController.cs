@@ -16,6 +16,10 @@ public interface ICastController
     /// <summary>IPv4 addresses of this phone, e.g. "ap0: 192.168.43.1".</summary>
     IReadOnlyList<string> GetLocalAddresses();
 
+    /// <summary>False when the OS blocks our notifications (the "tap to start casting" prompt would be invisible).</summary>
+    bool NotificationsEnabled { get; }
+    void OpenNotificationSettings();
+
     bool IsAccessibilityEnabled { get; }
     void OpenAccessibilitySettings();
 

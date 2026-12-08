@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { ResolvedApp, resolveApps } from '../apps/app-catalog';
 import { AudioPlayer } from '../audio/audio-player';
 import { PacketSocket } from '../net/packet-socket';
+import { StalenessTracker } from '../net/staleness';
 import { Packet, PacketType, PROTOCOL_VERSION } from '../protocol/packet';
 import {
   Codecs, ConfigPayload, decodeAppList, decodeConfig, encodeHello, encodeKey, encodeLaunchApp, encodeText,
@@ -15,6 +16,8 @@ import { describeStatus } from './status';
 
 const PING_EVERY_TICKS = 2;
 const TICK_MS = 1000;
+/** The phone answers our pings; this much silence means the link is dead (phone or hotspot switched off). */
+export const SILENCE_LIMIT_MS = 6000;
 
 /**
  * One streaming session with the phone: connects (by default to the host that served this page), says Hello,
@@ -33,6 +36,7 @@ export class MirrorSession {
   private ticks = 0;
   private bytes = 0;
   private rttMs = -1;
+  private readonly silence = new StalenessTracker(SILENCE_LIMIT_MS);
 
   /** Set once the phone sent its Config: it is streaming. */
   readonly config = signal<ConfigPayload | null>(null);
@@ -124,11 +128,13 @@ export class MirrorSession {
     this.bytes = 0;
     this.ticks = 0;
     this.rttMs = -1;
+    this.silence.touch(performance.now());
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
   private handleClose(): void {
+    this.silence.stop();
     clearInterval(this.timer);
     this.timer = undefined;
     this.config.set(null);
@@ -140,6 +146,7 @@ export class MirrorSession {
 
   /** Hot path: runs for every packet (~60 video + ~100 audio per second). */
   private handlePacket(packet: Packet): void {
+    this.silence.touch(performance.now()); // any packet proves the phone is alive
     switch (packet.type) {
       case PacketType.Video:
         this.bytes += packet.payload.length;
@@ -169,6 +176,11 @@ export class MirrorSession {
   }
 
   private tick(): void {
+    if (this.silence.isStale(performance.now())) {
+      this.silence.stop();
+      this.socket.drop(); // reconnect instead of waiting minutes for the OS to notice
+      return;
+    }
     if (this.ticks++ % PING_EVERY_TICKS === 0) this.socket.send(PacketType.Ping, 0, this.nowUs());
     const render = this.video.stats;
     this.stats.set(

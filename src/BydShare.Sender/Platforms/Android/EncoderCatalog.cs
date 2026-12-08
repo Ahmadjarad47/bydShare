@@ -50,6 +50,12 @@ internal static class EncoderCatalog
         }
     }
 
+    public static bool SupportsBitrateMode(MediaCodecInfo info, string mime, int mode)
+    {
+        try { return info.GetCapabilitiesForType(mime)?.EncoderCapabilities?.IsBitrateModeSupported((BitrateMode)mode) == true; }
+        catch (Exception) { return false; }
+    }
+
     public static bool SupportsProfile(MediaCodecInfo info, string mime, int profile)
     {
         var levels = info.GetCapabilitiesForType(mime)?.ProfileLevels;

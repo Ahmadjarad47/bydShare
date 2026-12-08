@@ -1,6 +1,7 @@
 import { avcCodecString, prependConfig } from '../protocol/avc';
 import { isCodecConfig, isKeyFrame, Packet } from '../protocol/packet';
 import { Ema } from '../stats/stats-calculator';
+import { KeyFrameGate } from './keyframe-gate';
 import { RenderStats, VideoRenderer } from './video-renderer';
 
 /** Above this many queued frames a delta frame is dropped (and a key frame requested) to keep latency low. */
@@ -24,7 +25,7 @@ export class WebCodecsRenderer implements VideoRenderer {
 
   private decoder: VideoDecoder | null = null;
   private csd: Uint8Array | null = null;
-  private needKey = true;
+  private readonly gate = new KeyFrameGate();
   private pending: VideoFrame | null = null;
   private scheduled = 0;
   private disposed = false;
@@ -50,7 +51,7 @@ export class WebCodecsRenderer implements VideoRenderer {
     // A new Config means a new encoder: start from a clean decoder once its codec config arrives.
     this.closeDecoder();
     this.csd = null;
-    this.needKey = true;
+    this.gate.reset();
   }
 
   feed(packet: Packet): void {
@@ -64,11 +65,10 @@ export class WebCodecsRenderer implements VideoRenderer {
     if (!decoder || decoder.state === 'closed') return;
 
     const key = isKeyFrame(packet);
-    if (this.needKey && !key) return; // wait for a key frame after a drop / (re)start
+    if (!this.gate.accept(key)) return; // wait for a key frame after a drop / (re)start
     if (!key && decoder.decodeQueueSize > MAX_DECODE_QUEUE) {
       this.stats.framesDropped++;
-      this.needKey = true;
-      this.onNeedKeyFrame();
+      if (this.gate.markLost()) this.onNeedKeyFrame();
       return;
     }
 
@@ -81,7 +81,6 @@ export class WebCodecsRenderer implements VideoRenderer {
       this.recover();
       return;
     }
-    if (key) this.needKey = false;
   }
 
   dispose(): void {
@@ -108,7 +107,7 @@ export class WebCodecsRenderer implements VideoRenderer {
       this.onUnsupported?.();
       return;
     }
-    this.needKey = true;
+    this.gate.reset();
     void VideoDecoder.isConfigSupported(config).then(
       (result) => {
         if (!result.supported && !this.disposed) this.onUnsupported?.();
@@ -132,7 +131,7 @@ export class WebCodecsRenderer implements VideoRenderer {
   /** The decoder reported an error: rebuild it from the stored codec config and ask for a key frame. */
   private recover(): void {
     if (this.disposed) return;
-    this.needKey = true;
+    this.gate.reset();
     if (this.csd) this.openDecoder();
     this.onNeedKeyFrame();
   }

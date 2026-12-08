@@ -34,6 +34,14 @@
                     <Label Text="نسخة الويب (متصفح السيارة)" FontSize="13" Margin="0,8,0,0" TextColor="{StaticResource TextMuted}" />
                     <Label x:Name="WebLabel" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource Primary}"
                            FlowDirection="LeftToRight" HorizontalTextAlignment="Start" />
+                    <Label Text="للحصول على أفضل أداء استخدم https وقبل التحذير مرة واحدة" FontSize="12" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border x:Name="NotificationCard" Style="{StaticResource Card}" IsVisible="False">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="الإشعارات متوقفة — لن يظهر إشعار «اضغط لبدء البث» عند اتصال الشاشة." FontSize="15" TextColor="{StaticResource Danger}" />
+                    <Button Text="تفعيل الإشعارات" HeightRequest="56" CornerRadius="12" BackgroundColor="{StaticResource Accent}" TextColor="{StaticResource TextMain}" Clicked="OnNotificationsClicked" />
                 </VerticalStackLayout>
             </Border>
 

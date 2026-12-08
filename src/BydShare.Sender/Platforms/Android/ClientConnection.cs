@@ -31,6 +31,20 @@ internal abstract class ClientConnectionBase : IClientConnection
     public abstract bool IsWeb { get; }
     public Task Closed => _closed.Task;
 
+    /// <summary>OS-level keep-alive as a second line of defence behind the application idle timeout.</summary>
+    protected static void EnableKeepAlive(TcpClient client)
+    {
+        try
+        {
+            var socket = client.Client;
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 5);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 2);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
+        }
+        catch (Exception) { /* not every stack supports tuning; plain keep-alive is already on */ }
+    }
+
     protected static bool PeerClosed(TcpClient client)
     {
         try { return client.Client.Poll(0, SelectMode.SelectRead) && client.Client.Available == 0; }
@@ -52,6 +66,7 @@ internal sealed class TcpConnection : ClientConnectionBase
         _client = client;
         client.NoDelay = true;
         client.SendBufferSize = SendBufferBytes;
+        EnableKeepAlive(client);
         Stream = client.GetStream();
         Description = $"tcp {client.Client.RemoteEndPoint}";
     }
@@ -76,6 +91,7 @@ internal sealed class WebConnection : ClientConnectionBase
     {
         _socket = socket;
         socket.Client.SendBufferSize = 256 * 1024;
+        EnableKeepAlive(socket.Client);
         Description = $"web {socket.Client.Client.RemoteEndPoint}";
     }
 

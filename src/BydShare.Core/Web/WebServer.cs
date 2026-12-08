@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 namespace BydShare.Core.Web;
@@ -31,10 +34,14 @@ public sealed class WebServer
     private readonly int _port;
     private readonly ConcurrentDictionary<string, byte[]> _gzipCache = new();
     private readonly Action<string>? _log;
+    private readonly X509Certificate? _certificate;
     private TcpListener? _listener;
 
-    public WebServer(IAssetSource assets, Func<AcceptedWebSocket, Task> onWebSocket, int port, Action<string>? log = null)
+    /// <param name="certificate">When set, the server speaks HTTPS / wss (TLS) instead of plain HTTP.</param>
+    public WebServer(IAssetSource assets, Func<AcceptedWebSocket, Task> onWebSocket, int port, Action<string>? log = null,
+        X509Certificate? certificate = null)
     {
+        _certificate = certificate;
         _assets = assets;
         _onWebSocket = onWebSocket;
         _port = port;
@@ -73,7 +80,8 @@ public sealed class WebServer
         try
         {
             client.NoDelay = true;
-            var stream = client.GetStream();
+            Stream stream = client.GetStream();
+            if (_certificate != null) stream = await AuthenticateAsync(stream, ct).ConfigureAwait(false);
             var request = await ReadRequestAsync(stream, ct).ConfigureAwait(false);
             if (request == null)
             {
@@ -97,7 +105,7 @@ public sealed class WebServer
             }
             await ServeAssetAsync(stream, request, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException or AuthenticationException)
         {
             // client went away
         }
@@ -109,6 +117,20 @@ public sealed class WebServer
         {
             client.Dispose();
         }
+    }
+
+    private async Task<Stream> AuthenticateAsync(Stream inner, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(HeadTimeout);
+        var ssl = new SslStream(inner, leaveInnerStreamOpen: false);
+        await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+        {
+            ServerCertificate = _certificate,
+            ClientCertificateRequired = false,
+            EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+        }, timeout.Token).ConfigureAwait(false);
+        return ssl;
     }
 
     private static async Task<HttpRequest?> ReadRequestAsync(Stream stream, CancellationToken ct)

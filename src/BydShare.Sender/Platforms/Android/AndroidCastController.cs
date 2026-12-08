@@ -20,6 +20,18 @@ public sealed class AndroidCastController : ICastController
 
     public IReadOnlyList<string> GetLocalAddresses() => LocalAddresses.Get();
 
+    public bool NotificationsEnabled =>
+        ((Android.App.NotificationManager)Android.App.Application.Context.GetSystemService(Context.NotificationService)!).AreNotificationsEnabled();
+
+    public void OpenNotificationSettings()
+    {
+        var context = Android.App.Application.Context;
+        var intent = new Intent(Settings.ActionAppNotificationSettings)
+            .PutExtra(Settings.ExtraAppPackage, context.PackageName)
+            .AddFlags(ActivityFlags.NewTask);
+        context.StartActivity(intent);
+    }
+
     public bool IsAccessibilityEnabled => AccessibilityStatus.IsEnabled(Android.App.Application.Context);
 
     public void OpenAccessibilitySettings()

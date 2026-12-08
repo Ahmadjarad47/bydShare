@@ -16,6 +16,7 @@ public class MainActivity : MauiAppCompatActivity
 {
     private const int ProjectionRequestCode = 4101;
     private const int PermissionsRequestCode = 4102;
+    private const int StartupNotificationRequestCode = 4103;
 
     public static MainActivity? Current { get; private set; }
 
@@ -24,7 +25,7 @@ public class MainActivity : MauiAppCompatActivity
         base.OnCreate(savedInstanceState);
         Current = this;
 
-        if (AppSettings.ListenOnLaunch && CastStatus.State == CastState.Idle) StartListener();
+        if (AppSettings.ListenOnLaunch && CastStatus.State == CastState.Idle) EnsureNotificationsThenListen();
         HandleIntent(Intent);
     }
 
@@ -45,6 +46,20 @@ public class MainActivity : MauiAppCompatActivity
         if (intent?.Action != ConsentNotifier.ActionRequestCast) return;
         intent.SetAction(Intent.ActionMain); // consume, so a rotation/recreate doesn't re-trigger it
         RequestCast();
+    }
+
+    /// <summary>
+    /// Android 13+ silently drops notifications without POST_NOTIFICATIONS, which would hide the "tap to start"
+    /// prompt, so ask for it up front (before the listener starts), not only when casting.
+    /// </summary>
+    private void EnsureNotificationsThenListen()
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(33) && CheckSelfPermission(Manifest.Permission.PostNotifications) != Permission.Granted)
+        {
+            RequestPermissions([Manifest.Permission.PostNotifications], StartupNotificationRequestCode);
+            return;
+        }
+        StartListener();
     }
 
     private void StartListener()
@@ -83,6 +98,7 @@ public class MainActivity : MauiAppCompatActivity
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
         // Casting still works without them (no notification / no audio), so continue either way.
         if (requestCode == PermissionsRequestCode) LaunchProjectionConsent();
+        else if (requestCode == StartupNotificationRequestCode) StartListener(); // listen either way; the page shows a hint if denied
     }
 
 #pragma warning disable CS0672, CA1422 // OnActivityResult is the simplest hook for the projection consent intent

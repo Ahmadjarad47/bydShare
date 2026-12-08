@@ -64,7 +64,13 @@ public partial class MainPage : ContentPage
     }
 
     /// <summary>"ap0: 192.168.43.1" -> "http://192.168.43.1:27184".</summary>
-    private static string WebUrl(string address) => $"http://{address[(address.LastIndexOf(' ') + 1)..]}:{ProtocolConstants.WebPort}";
+    private static string WebUrl(string address)
+    {
+        var ip = address[(address.LastIndexOf(' ') + 1)..];
+        return $"http://{ip}:{ProtocolConstants.WebPort}{Environment.NewLine}https://{ip}:{ProtocolConstants.WebSecurePort}";
+    }
+
+    private void OnNotificationsClicked(object? sender, EventArgs e) => _cast.OpenNotificationSettings();
 
     private void OnSettingsToggleClicked(object? sender, EventArgs e) => SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
 
@@ -101,6 +107,7 @@ public partial class MainPage : ContentPage
             ToggleButton.BackgroundColor = (Color)Application.Current!.Resources[projecting ? "Danger" : "Primary"];
 
             var addresses = _cast.GetLocalAddresses();
+            NotificationCard.IsVisible = !_cast.NotificationsEnabled;
             AddressLabel.Text = addresses.Count == 0 ? "لا يوجد اتصال شبكة" : string.Join(Environment.NewLine, addresses);
             WebLabel.Text = addresses.Count == 0 ? "-" : string.Join(Environment.NewLine, addresses.Select(WebUrl));
 

@@ -39,15 +39,25 @@ internal sealed class VideoPipeline : IDisposable
     public bool Matches(int width, int height, int rotation) =>
         Width == width && Height == height && Rotation == rotation;
 
-    /// <summary>Sends Config, then starts a new encoder and points the virtual display at it.</summary>
+    /// <summary>
+    /// Starts a new encoder first (so a failure never leaves the receiver with a Config and no video), then sends
+    /// Config, then lets the encoder output flow and points the virtual display at it.
+    /// </summary>
     public async Task StartAsync(int width, int height, int rotation, CancellationToken ct)
     {
-        // Config goes out before the new encoder produces anything, so the receiver reconfigures first.
-        await _writer.WriteAsync(PacketType.Config, new ConfigPayload(Mime, width, height, rotation).Serialize(), ct).ConfigureAwait(false);
-
         var encoder = new VideoEncoder(new EncoderOptions(Mime, width, height, _bitrate.CurrentBps), Sender.Enqueue);
         encoder.Start();
-        _projection.Display.Attach(width, height, _densityDpi, encoder.InputSurface);
+        try
+        {
+            await _writer.WriteAsync(PacketType.Config, new ConfigPayload(Mime, width, height, rotation).Serialize(), ct).ConfigureAwait(false);
+            encoder.BeginDrain();
+            _projection.Display.Attach(width, height, _densityDpi, encoder.InputSurface);
+        }
+        catch
+        {
+            encoder.Dispose();
+            throw;
+        }
         _encoder = encoder;
         (Width, Height, Rotation) = (width, height, rotation);
     }

@@ -127,13 +127,7 @@ export class PacketSocket {
 
     const handleEnd = () => {
       if (this.socket !== socket) return;
-      clearTimeout(this.connectTimer);
-      this.socket = null;
-      socket.onopen = socket.onclose = socket.onerror = socket.onmessage = null;
-      this.onClose?.();
-      if (!this.running) return;
-      this.failures.update((n) => n + 1);
-      this.scheduleRetry();
+      this.endCurrent();
     };
     socket.onclose = handleEnd;
     socket.onerror = () => {
@@ -144,6 +138,32 @@ export class PacketSocket {
         handleEnd();
       }
     };
+  }
+
+  /**
+   * Abandon the current connection right now and start reconnecting. Used when the peer went silent: a dead link
+   * (car switched off, no FIN) would otherwise take minutes to notice.
+   */
+  drop(): void {
+    if (this.running && this.socket) this.endCurrent();
+  }
+
+  private endCurrent(): void {
+    const socket = this.socket;
+    clearTimeout(this.connectTimer);
+    this.socket = null;
+    if (socket) {
+      socket.onopen = socket.onclose = socket.onerror = socket.onmessage = null;
+      try {
+        socket.close();
+      } catch {
+        // already closed
+      }
+    }
+    this.onClose?.();
+    if (!this.running) return;
+    this.failures.update((n) => n + 1);
+    this.scheduleRetry();
   }
 
   private scheduleRetry(): void {

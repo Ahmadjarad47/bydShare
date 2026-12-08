@@ -193,6 +193,44 @@ describe('MirrorSession', () => {
     });
   });
 
+  describe('dead link detection', () => {
+    it('reconnects when the phone goes silent for more than 6 seconds (car switched off, no FIN)', () => {
+      let now = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const first = connect();
+      now = 5900;
+      vi.advanceTimersByTime(1000); // tick: not stale yet
+      expect(socket.state()).toBe('open');
+      now = 6100;
+      vi.advanceTimersByTime(1000); // tick: stale -> drop
+      expect(first.closed).toBe(true);
+      expect(socket.state()).toBe('waiting');
+      vi.advanceTimersByTime(500);
+      expect(factory.sockets.length).toBe(2);
+    });
+
+    it('any packet counts as proof of life', () => {
+      let now = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const s = connect();
+      now = 5000;
+      s.receivePacket(PacketType.Pong, 0, 0);
+      now = 10_000; // 5 s after the pong
+      vi.advanceTimersByTime(1000);
+      expect(socket.state()).toBe('open');
+    });
+
+    it('no false alarm after a normal close', () => {
+      let now = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const s = connect();
+      s.remoteClose();
+      now = 60_000;
+      vi.advanceTimersByTime(5000);
+      expect(factory.sockets.length).toBeLessThanOrEqual(2);
+    });
+  });
+
   describe('lifecycle', () => {
     it('closing the link clears streaming state and stops ticking', () => {
       const s = connect();

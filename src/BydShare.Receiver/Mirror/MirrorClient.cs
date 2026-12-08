@@ -20,7 +20,7 @@ public readonly record struct MirrorStats(
 public sealed class MirrorClient : IDisposable
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
-    private const long KeyFrameRequestMinIntervalMs = 500;
+    private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(6);
 
     private readonly ISurfaceHost _surfaceHost;
     private readonly Func<ScreenInfo> _screen;
@@ -34,7 +34,8 @@ public sealed class MirrorClient : IDisposable
     private PacketWriter? _writer;
     private InputSender? _input;
     private AudioPlayer? _audio;
-    private long _lastKeyFrameRequestTicks;
+    private readonly KeyFrameGate _keyGate = new();
+    private readonly StalenessTracker _silence = new(SilenceLimit);
     private int _rttMs = -1;
     private TaskCompletionSource _wake = NewWake();
     private StatsCalculator _stats = new();
@@ -152,6 +153,8 @@ public sealed class MirrorClient : IDisposable
 
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pingTask = Task.Run(() => PingLoopAsync(writer, sessionCts.Token), CancellationToken.None);
+        _silence.Touch(Environment.TickCount64);
+        var watchdogTask = Task.Run(() => WatchSilenceAsync(sessionCts), CancellationToken.None);
         _input = new InputSender(writer, sessionCts.Token);
         _stats = new StatsCalculator();
         Interlocked.Exchange(ref _bytesReceived, 0);
@@ -161,15 +164,22 @@ public sealed class MirrorClient : IDisposable
         {
             while (true)
             {
-                using var packet = await reader.ReadAsync(ct).ConfigureAwait(false);
+                using var packet = await reader.ReadAsync(sessionCts.Token).ConfigureAwait(false);
                 if (packet == null) break;
+                _silence.Touch(Environment.TickCount64); // any packet proves the phone is alive
                 if (packet.Type == PacketType.Config) streamed = true;
                 if (!Handle(packet)) break;
             }
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // the phone went silent (watchdog): treat as a dropped connection and reconnect
+        }
         finally
         {
             sessionCts.Cancel();
+            _silence.Stop();
+            try { await watchdogTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
             _input?.Dispose();
             _input = null;
             try { await pingTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
@@ -239,6 +249,7 @@ public sealed class MirrorClient : IDisposable
             DisposeDecoder();
             _config = config;
             _csd = null;
+            _keyGate.Reset();
             if (_surfaceHost.Surface is { IsValid: true } surface) TryCreateDecoder(surface);
         }
         VideoSizeChanged?.Invoke(config.Width, config.Height);
@@ -253,17 +264,27 @@ public sealed class MirrorClient : IDisposable
         }
 
         Interlocked.Add(ref _bytesReceived, packet.Length);
-        bool dropped;
+        bool dropped = false;
+        bool askForKeyFrame = false;
         lock (_gate)
         {
             if (_decoder == null) return; // no surface yet; a key frame is requested when it appears
-            dropped = !_decoder.Feed(packet.Buffer, packet.Length, packet.PtsUs, packet.IsCodecConfig, packet.IsKeyFrame);
+            if (packet.IsCodecConfig)
+            {
+                _decoder.Feed(packet.Buffer, packet.Length, packet.PtsUs, true, false);
+            }
+            else if (!_keyGate.Accept(packet.IsKeyFrame))
+            {
+                dropped = true; // waiting for a key frame after a loss: deltas are useless
+            }
+            else if (!_decoder.Feed(packet.Buffer, packet.Length, packet.PtsUs, false, packet.IsKeyFrame))
+            {
+                dropped = true;
+                askForKeyFrame = _keyGate.MarkLost(); // once per loss
+            }
         }
-        if (dropped && !packet.IsCodecConfig)
-        {
-            Interlocked.Increment(ref _droppedFrames);
-            RequestKeyFrame();
-        }
+        if (dropped) Interlocked.Increment(ref _droppedFrames);
+        if (askForKeyFrame) RequestKeyFrame();
     }
 
     private void OnSurfaceChanged(Surface? surface)
@@ -287,6 +308,7 @@ public sealed class MirrorClient : IDisposable
             var decoder = new VideoDecoder(config.CodecMime, config.Width, config.Height, surface);
             if (_csd != null) decoder.Feed(_csd, _csd.Length, 0, isCodecConfig: true, isKeyFrame: false);
             _decoder = decoder;
+            _keyGate.Reset();
             return true;
         }
         catch (Exception ex)
@@ -306,15 +328,23 @@ public sealed class MirrorClient : IDisposable
 
     private void RequestKeyFrame()
     {
-        long now = Environment.TickCount64;
-        if (now - Interlocked.Read(ref _lastKeyFrameRequestTicks) < KeyFrameRequestMinIntervalMs) return;
-        Interlocked.Exchange(ref _lastKeyFrameRequestTicks, now);
-
         var writer = _writer;
         if (writer == null) return;
         _ = writer.WriteAsync(PacketType.RequestKeyframe).ContinueWith(
             t => BydLog.W($"Keyframe request failed: {t.Exception?.GetBaseException().Message}"),
             TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    /// <summary>Ends the connection when nothing arrived for <see cref="SilenceLimit"/> (phone switched off, link dead).</summary>
+    private async Task WatchSilenceAsync(CancellationTokenSource session)
+    {
+        while (!session.IsCancellationRequested)
+        {
+            await Task.Delay(1000, session.Token).ConfigureAwait(false);
+            if (!_silence.IsStale(Environment.TickCount64)) continue;
+            BydLog.W("Phone silent: reconnecting");
+            session.Cancel();
+        }
     }
 
     private async Task PingLoopAsync(PacketWriter writer, CancellationToken ct)
@@ -336,6 +366,9 @@ public sealed class MirrorClient : IDisposable
                 config = _config;
                 audioMs = _audio?.BufferedMs ?? 0;
             }
+            bool waitingForKey;
+            lock (_gate) waitingForKey = _decoder != null && _keyGate.WaitingForKeyFrame;
+            if (waitingForKey) RequestKeyFrame(); // the first request may have been lost
             var s = _stats.Update(Environment.TickCount64, frames, Interlocked.Read(ref _bytesReceived),
                 Interlocked.Read(ref _droppedFrames), Volatile.Read(ref _rttMs));
 

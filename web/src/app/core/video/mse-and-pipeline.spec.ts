@@ -12,7 +12,8 @@ const packet = (flags: number, ptsUs = 0, payload: Uint8Array = Uint8Array.of(9)
 function fakeVideo() {
   return {
     muted: false, autoplay: false, paused: true, currentTime: 0,
-    buffered: { length: 1, end: () => 10 },
+    readyState: 4,
+    buffered: { length: 1, start: () => 0, end: () => 10 },
     setAttribute: vi.fn(), play: vi.fn(async () => undefined),
   } as unknown as HTMLVideoElement & { play: ReturnType<typeof vi.fn> };
 }

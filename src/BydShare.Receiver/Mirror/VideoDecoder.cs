@@ -30,6 +30,8 @@ internal sealed class VideoDecoder : IDisposable
     public VideoDecoder(string mime, int width, int height, Surface surface)
     {
         var format = MediaFormat.CreateVideoFormat(mime, width, height);
+        // Large IDR frames must fit the input buffer or they are dropped forever.
+        format.SetInteger(MediaFormat.KeyMaxInputSize, Math.Max(width * height * 3 / 2, 2 * 1024 * 1024));
         format.SetInteger(MediaFormat.KeyPriority, 0);
         format.SetInteger(MediaFormat.KeyOperatingRate, short.MaxValue);
         if (OperatingSystem.IsAndroidVersionAtLeast(30))

@@ -2,6 +2,7 @@ using System.Buffers;
 using Android.Media;
 using Android.OS;
 using Android.Views;
+using BydShare.Core;
 using BydShare.Protocol;
 
 namespace BydShare.Sender.Cast;
@@ -10,13 +11,13 @@ internal sealed record EncoderOptions(
     string Mime, int Width, int Height, int Bitrate = 12_000_000, int FrameRate = 60, int IFrameIntervalSec = 3);
 
 /// <summary>
-/// Hardware MediaCodec encoder fed through an input Surface. Output is drained on a dedicated thread and
-/// handed to <c>onFrame</c> (called on that thread; keep it fast).
+/// Hardware MediaCodec encoder fed through an input Surface. <see cref="Start"/> configures and starts the codec
+/// (retrying with progressively safer settings, see <see cref="EncoderPlan"/>); output is only drained after
+/// <see cref="BeginDrain"/>, so the caller can send Config first. Frames go to <c>onFrame</c> on the drain thread.
 /// </summary>
 internal sealed class VideoEncoder : IDisposable
 {
     private const int AvcProfileHigh = 8; // MediaCodecInfo.CodecProfileLevel.AVCProfileHigh
-    private const int BitrateModeCbr = 2; // MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
 
     private readonly EncoderOptions _options;
     private readonly Action<EncodedFrame> _onFrame;
@@ -33,48 +34,67 @@ internal sealed class VideoEncoder : IDisposable
         _onFrame = onFrame;
     }
 
+    /// <summary>Configures and starts the codec. Throws only when every fallback configuration failed.</summary>
     public void Start()
     {
         var info = EncoderCatalog.Find(_options.Mime)
                    ?? throw new InvalidOperationException($"No encoder for {_options.Mime}");
         FrameRate = Math.Min(_options.FrameRate, EncoderCatalog.PickFrameRate(info, _options.Mime, _options.Width, _options.Height));
-        BydLog.D($"Encoder {info.Name} {_options.Mime} {_options.Width}x{_options.Height} @{FrameRate} {_options.Bitrate / 1000} kbps");
 
-        var format = BuildFormat(info);
-        var codec = MediaCodec.CreateByCodecName(info.Name!)!;
-        try
+        bool profileSupported = _options.Mime == Codecs.Avc && EncoderCatalog.SupportsProfile(info, _options.Mime, AvcProfileHigh);
+        Exception? last = null;
+        foreach (var attempt in EncoderPlan.Attempts(profileSupported))
         {
-            codec.Configure(format, null, null, MediaCodecConfigFlags.Encode);
-            InputSurface = codec.CreateInputSurface()!;
-            codec.Start();
+            var codec = MediaCodec.CreateByCodecName(info.Name!)!;
+            try
+            {
+                codec.Configure(BuildFormat(info, attempt), null, null, MediaCodecConfigFlags.Encode);
+                InputSurface = codec.CreateInputSurface()!;
+                codec.Start();
+                _codec = codec;
+                BydLog.D($"Encoder {info.Name} {_options.Mime} {_options.Width}x{_options.Height} @{FrameRate} " +
+                         $"{_options.Bitrate / 1000} kbps (profile={attempt.UseProfile}, extras={attempt.UseLowLatencyExtras})");
+                return;
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                BydLog.W($"Encoder configure attempt failed ({attempt}): {ex.Message}");
+                try { codec.Release(); } catch (Exception) { /* already unusable */ }
+                try { InputSurface?.Release(); } catch (Exception) { /* not created */ }
+                InputSurface = null!;
+            }
         }
-        catch
-        {
-            codec.Release();
-            throw;
-        }
+        throw new InvalidOperationException("The encoder could not be configured", last);
+    }
 
-        _codec = codec;
+    /// <summary>Starts draining encoded output (call after Config has been sent).</summary>
+    public void BeginDrain()
+    {
+        if (_codec == null || _drainThread != null) return;
         _drainThread = new Thread(DrainLoop) { IsBackground = true, Name = "BydShare.EncoderDrain" };
         _drainThread.Start();
     }
 
-    private MediaFormat BuildFormat(MediaCodecInfo info)
+    private MediaFormat BuildFormat(MediaCodecInfo info, EncoderAttempt attempt)
     {
         var format = MediaFormat.CreateVideoFormat(_options.Mime, _options.Width, _options.Height);
         format.SetInteger(MediaFormat.KeyColorFormat, (int)MediaCodecCapabilities.Formatsurface);
         format.SetInteger(MediaFormat.KeyBitRate, _options.Bitrate);
-        format.SetInteger(MediaFormat.KeyBitrateMode, BitrateModeCbr);
         format.SetInteger(MediaFormat.KeyFrameRate, FrameRate);
         format.SetInteger(MediaFormat.KeyIFrameInterval, _options.IFrameIntervalSec);
-        format.SetInteger(MediaFormat.KeyPriority, 0); // real-time
-        format.SetLong(MediaFormat.KeyRepeatPreviousFrameAfter, 100_000); // re-emit static screens
-        if (OperatingSystem.IsAndroidVersionAtLeast(30))
-            format.SetInteger(MediaFormat.KeyLatency, 1);
 
-        if (_options.Mime == Codecs.Avc && EncoderCatalog.SupportsProfile(info, _options.Mime, AvcProfileHigh))
-            format.SetInteger(MediaFormat.KeyProfile, (int)AvcProfileHigh);
-
+        if (attempt.UseLowLatencyExtras)
+        {
+            // CBR only when supported: some encoders throw in configure() otherwise.
+            format.SetInteger(MediaFormat.KeyBitrateMode,
+                EncoderPlan.ChooseBitrateMode(EncoderCatalog.SupportsBitrateMode(info, _options.Mime, EncoderPlan.BitrateModeCbr)));
+            format.SetInteger(MediaFormat.KeyPriority, 0); // real-time
+            format.SetLong(MediaFormat.KeyRepeatPreviousFrameAfter, 100_000); // re-emit static screens
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+                format.SetInteger(MediaFormat.KeyLatency, 1);
+        }
+        if (attempt.UseProfile) format.SetInteger(MediaFormat.KeyProfile, AvcProfileHigh);
         return format;
     }
 
@@ -89,7 +109,7 @@ internal sealed class VideoEncoder : IDisposable
         catch (Exception ex) { BydLog.W($"RequestKeyFrame failed: {ex.Message}"); }
     }
 
-    /// <summary>Seam for adaptive bitrate (phase 6).</summary>
+    /// <summary>Applies a new target bitrate (adaptive bitrate).</summary>
     public void SetBitrate(int bitsPerSecond)
     {
         try
