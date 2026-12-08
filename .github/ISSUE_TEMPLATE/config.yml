@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Ahmadjarad47/bydShare/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
+  - name: User manual / دليل المستخدم
+    url: https://github.com/Ahmadjarad47/bydShare/blob/main/docs/USER_MANUAL.md
+    about: Setup, usage and a troubleshooting table - please check it before opening an issue.

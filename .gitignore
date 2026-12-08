@@ -12,3 +12,13 @@ signing.props
 dist/
 *.keystore
 *.jks
+
+# Web app
+node_modules/
+.angular/
+web/dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log

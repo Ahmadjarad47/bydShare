@@ -1,0 +1,78 @@
+name: Bug report
+description: Something does not work as expected (field reports from real devices are very welcome)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! BydShare is an **early release** that has not been widely tested on real devices, so detailed reports are valuable.
+        For security problems please use a [private advisory](https://github.com/Ahmadjarad47/bydShare/security/advisories/new) instead of a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect and what happened instead? Include any on-screen text.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Turn on the phone hotspot
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: e.g. Samsung Galaxy S23
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Phone Android version
+      placeholder: e.g. Android 14 / One UI 6
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Car screen model / DiLink version
+      placeholder: e.g. BYD Seal, DiLink 4.0 (or "browser on a laptop")
+    validations:
+      required: true
+  - type: dropdown
+    id: receiver
+    attributes:
+      label: Receiver type
+      options:
+        - Native screen app (BydShare Screen)
+        - Web receiver over https (27185)
+        - Web receiver over http (27184)
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version (web receiver only)
+      placeholder: e.g. Chrome 120
+  - type: input
+    id: version
+    attributes:
+      label: BydShare version
+      placeholder: e.g. v0.1.0
+  - type: textarea
+    id: stats
+    attributes:
+      label: Stats overlay
+      description: Paste or attach a screenshot of the stats line (native app - tap the top corner; web - Settings, "Session stats"). It shows fps, Mbps, RTT, decode time and drops.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: "`adb logcat -s BydShare` output from the phone and/or the screen, or the browser console."
+      render: text

@@ -1,138 +1,167 @@
-# bydShare
+<div align="center">
 
-بث شاشة جوال أندرويد إلى شاشة سيارة BYD (DiLink) عبر هوتسبوت الجوال، بأقل تأخير وأعلى صفاء، بدون متصفح.
-تطبيقان أصليان (.NET MAUI / net10.0-android) وبروتوكول خاص فوق TCP: ترميز وفك ترميز بالعتاد (MediaCodec) بالطرفين.
+# BydShare
 
-## الميزات
+**Mirror your Android phone to a BYD DiLink (or any Android / browser) car screen over the phone's hotspot, with touch control and audio.**
 
-- فيديو H.264 / HEVC بأقل تأخير، مع **bitrate تكيفي** (يخفض عند ازدحام الشبكة ويرفع ببطء عند الصحة، من 2 إلى 20 Mbps) وإعدادات جودة: تلقائي / عالية / متوازنة / توفير.
-- **تدوير تلقائي**: عند تدوير الجوال يُعاد ضبط المرمّز ويصل Config جديد فيُعاد رسم الفيديو على الشاشة.
-- **أوضاع العرض** على الشاشة: ملاءمة (Fit) / ملء مع قص (Fill) / تمدد (Stretch)، تُحفظ بين الجلسات، واللمس يُحوَّل بدقة في الأوضاع الثلاثة.
-- **إجبار الوضع الأفقي** على الجوال (نافذة شفافة صغيرة) لتملأ التطبيقات شاشة السيارة.
-- **الصوت** من الجوال إلى الشاشة (AudioPlaybackCapture → AudioTrack منخفض التأخير).
-- **التحكم باللمس** من الشاشة (إيماءات متعددة الأصابع بأفضل جهد) وأزرار رجوع / الرئيسية / التطبيقات.
-- **إدخال نص** من الشاشة إلى الحقل المفعّل على الجوال، و**التحكم بمستوى الصوت**.
-- **شريط تشغيل سريع** للتطبيقات: خرائط Google / Waze / يوتيوب / Spotify / الهاتف (يظهر فقط ما هو مثبّت على الجوال).
-- **اتصال تلقائي**: بوابة الشبكة ثم NSD ثم آخر عنوان، إعادة محاولة دائمة، وتشغيل عند الإقلاع.
-- **إحصاءات الجلسة**: الدقة والكوديك وfps وMbps وRTT والفريمات المسقطة وحجم مخزن الصوت (اضغط الزاوية العلوية).
-- **توفير الطاقة والتحكم**: إبقاء الهاتف مستيقظاً أثناء البث (مع احترام البطارية المنخفضة)، وإيقاف الالتقاط تلقائياً بعد غياب الشاشة (5 / 10 / 30 دقيقة أو بدون).
-- **نسخة الويب** كبديل بدون تثبيت (انظر القسم أدناه).
-- **الوضع الليلي** في تطبيق الشاشة (يتبع وضع النظام) وشاشة انتظار بخطوات واضحة.
+[![CI](https://github.com/Ahmadjarad47/bydShare/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmadjarad47/bydShare/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)](https://dotnet.microsoft.com/)
+[![Angular 22](https://img.shields.io/badge/Angular-22-DD0031.svg)](https://angular.dev/)
+[![Platform: Android](https://img.shields.io/badge/platform-Android-3DDC84.svg)](https://developer.android.com/)
+![Status: early release](https://img.shields.io/badge/status-early%20release-orange.svg)
 
-## الهيكل
+[العربية](README.ar.md) · [User manual](docs/USER_MANUAL.md) · [دليل المستخدم](docs/USER_MANUAL.ar.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
+</div>
+
+> **Early release (v0.1.0): feedback welcome.** The apps build and the automated test suites pass, but BydShare has **not yet been tested on real phones or car screens**. Expect rough edges and please [report what you find](https://github.com/Ahmadjarad47/bydShare/issues/new/choose).
+
+## Why
+
+The browser on many car head units is slow, so browser-only screen sharing inherits the same problem. BydShare is built around **native hardware video codecs on both sides** (the same idea as scrcpy) and a small purpose-built protocol over a direct hotspot link, with a **web receiver as a fallback** for screens that refuse to install an APK.
+
+Everything runs **locally between your two devices**: no internet, no cloud, no accounts, no telemetry.
+
+## Features
+
+| | |
+|---|---|
+| **Screen mirroring** | H.264 / HEVC from `MediaProjection` through a hardware `MediaCodec` encoder; hardware decoder on the receiver |
+| **Touch control** | Tap, long-press, drag and best-effort pinch from the car screen, injected on the phone through an accessibility service |
+| **Audio** | `AudioPlaybackCapture` to a low-latency `AudioTrack` / Web Audio (navigation prompts cannot be captured by Android) |
+| **Auto-connect** | Wi-Fi gateway first, then NSD (`_bydshare._tcp`), then last used address; reconnects forever with capped backoff; optional start at boot |
+| **Adaptive bitrate** | AIMD controller (2-20 Mbps) with Auto / High / Balanced / Saver presets |
+| **Rotation & display modes** | Re-configures on rotation; Fit / Fill / Stretch with correct touch mapping |
+| **Car controls** | Back / Home / Recents, volume, text input, quick-launch dock (Maps, Waze, YouTube, Spotify, Phone) |
+| **Web receiver** | Angular Material app served by the phone itself (HTTP 27184, HTTPS 27185): WebCodecs with an MSE fallback |
+| **Reliability** | "Newest connection wins", handshake and idle timeouts, dead-link detection, key-frame recovery, encoder fallbacks |
+| **Diagnostics** | Stats overlay: resolution, fps, Mbps, RTT, decode time, dropped frames, audio buffer |
+| **Bilingual UI** | Arabic-first (RTL) interfaces with light/dark themes; English and Arabic documentation |
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Phone["Android phone: BydShare Phone"]
+    MP["MediaProjection + VirtualDisplay"] --> ENC["MediaCodec encoder (H.264 / HEVC)"]
+    AC["AudioPlaybackCapture"] --> SESS
+    ENC --> SESS["Session + packet writer"]
+    ACC["Accessibility service: touch, keys, text"]
+    NSD["NSD advert + listener"]
+  end
+  SESS -- "TCP 27183" --> NATIVE["Native receiver: MediaCodec decoder, SurfaceView, AudioTrack"]
+  SESS -- "WebSocket 27184 (http) / 27185 (https)" --> WEB["Web receiver: WebCodecs or MSE, canvas, Web Audio"]
+  NATIVE -- "touch / keys / text / launch" --> ACC
+  WEB -- "touch / keys / text / launch" --> ACC
 ```
-BydShare.sln, global.json (SDK 10.0.404), Directory.Build.props, build.ps1
-src/BydShare.Protocol/      مكتبة net10.0: ترويسة الحزم، الحمولات (Hello/Config/Touch/Key/Text/LaunchApp/AppList)، PacketReader/PacketWriter، VideoSizing
-src/BydShare.Core/          منطق صرف قابل للاختبار: BitrateController، BackoffPolicy، ترتيب أهداف الاتصال، Letterbox/TouchMapper (3 أوضاع)،
-                            GestureBuilder، JitterBuffer، StatsCalculator، AppCatalog، DisconnectWatchdog، WakePolicy
-src/BydShare.Sender/        تطبيق الجوال (MediaProjection + MediaCodec + خادم TCP + NSD + Accessibility + AudioPlaybackCapture)، API 29+
-web/                        نسخة الويب (Angular Material): تُقدَّم من الجوال على المنفذ 27184
-src/BydShare.Receiver/      تطبيق الشاشة (SurfaceView + MediaCodec + MirrorClient + NSD + AudioTrack)، API 24+
-tests/BydShare.Protocol.Tests, tests/BydShare.Core.Tests   اختبارات xUnit
-```
 
-البروتوكول (النسخة 2): `[type:1][flags:1][len:4 BE][pts_us:8 BE][payload]` على المنفذ 27183 (خدمة NSD: `_bydshare._tcp`).
-الأنواع: Hello, Config, Video, Audio, Touch, Key, RequestKeyframe, Ping, Pong, Bye, LaunchApp, AppList, Text.
-الصوت: PCM16 ثابت 48kHz ستيريو، حزم 10ms.
+The same session logic serves both receivers: a WebSocket is exposed as a plain stream, so every packet is one binary message.
 
-## البناء
+**Protocol (v2):** `[type:1][flags:1][len:4 BE][pts_us:8 BE][payload]`
 
-```
+| Type | Direction | Purpose |
+|---|---|---|
+| `Hello`, `Config` | receiver to phone, phone to receiver | capabilities, then codec / size / rotation |
+| `Video`, `Audio` | phone to receiver | H.264/HEVC Annex B access units (flags: key frame, codec config); PCM16 48 kHz stereo in 10 ms chunks |
+| `Touch`, `Key`, `Text`, `LaunchApp` | receiver to phone | input and remote commands |
+| `AppList` | phone to receiver | which quick-launch apps are installed |
+| `RequestKeyframe`, `Ping`, `Pong`, `Bye` | both | control and liveness |
+
+The C# and TypeScript implementations are verified byte-for-byte against shared test vectors.
+
+### Phone service model
+
+- **Listening:** a lightweight foreground service (type `connectedDevice`) opens the ports and advertises over NSD, so the car can connect *before* you start casting and trigger the "tap to start casting" notification. It does not capture anything.
+- **Casting:** after you approve screen capture (Android asks every session) the service is promoted to `mediaProjection`. The projection and the single `VirtualDisplay` stay alive between receiver connections; if the receiver stays away longer than the configured time the projection is released and the phone returns to listening.
+
+## Quick start
+
+**Users:** read the **[User Manual](docs/USER_MANUAL.md)** ([Arabic](docs/USER_MANUAL.ar.md)). In short: install `BydShare-Phone.apk` on the phone and either `BydShare-Screen.apk` on the car screen or open `https://<phone-ip>:27185` in the car browser, turn on the phone hotspot, join it from the car screen, and tap the "tap to start casting" notification on the phone.
+
+### Build from source
+
+Requirements: **.NET SDK 10.0.404** (pinned in `global.json`) with the `maui-android` workload, Android SDK (platform 36) and JDK 17, and **Node.js 22.22+ / 24.15+ / 26+** for the web app.
+
+```bash
+dotnet workload install maui-android
+
+# tests
 dotnet test BydShare.sln
+(cd web && npm ci && npx ng test --watch=false)
+
+# debug builds
 dotnet build src/BydShare.Sender -c Debug
 dotnet build src/BydShare.Receiver -c Debug
+(cd web && npx ng build)
 ```
 
-**نسخة Release موقّعة:** شغّل `./build.ps1` (يشغّل الاختبارات ثم يبني التطبيقين ويضع الـ APK في `dist/`):
+**One command, signed release APKs** (Windows PowerShell): `./build.ps1` runs the .NET and web tests, builds the web app, embeds it in the phone app, builds both Release APKs and copies them to `dist/` (`BydShare-Phone.apk`, `BydShare-Screen.apk`, `web/`). Signing uses the `BYDSHARE_KEYSTORE*` environment variables or a git-ignored `signing.props`; if neither exists a local **development** keystore is generated in `.signing/` (git-ignored). Use your own keystore for anything you distribute.
 
-- `dist/BydShare-Phone.apk` و `dist/BydShare-Screen.apk`
-- التوقيع: متغيرات البيئة `BYDSHARE_KEYSTORE` و`BYDSHARE_KEYSTORE_PASSWORD` (و`BYDSHARE_KEY_ALIAS`, `BYDSHARE_KEY_PASSWORD`)، أو ملف `signing.props` في جذر المشروع (مُهمَل في git)، وإن لم يوجد يُنشأ مفتاح تطوير محلي تلقائياً في `.signing/` (مُهمَل في git).
-- للنشر الفعلي استخدم مفتاحك الخاص عبر متغيرات البيئة ولا تضع كلمات المرور في المستودع.
+## Project structure
 
-المتطلبات: .NET SDK 10.0.404 مع workload ‏`maui-android`، وAndroid SDK (`C:\Android\Sdk`) وJDK 17 (يُضبطان في `Directory.Build.props` إن وُجدا).
+```text
+src/BydShare.Protocol/   Packet framing, payload codecs, sizing helpers (net10.0)
+src/BydShare.Core/       Pure, unit-tested logic: bitrate controller, backoff, gesture builder, jitter buffer,
+                         touch mapping, HTTP/WebSocket server, TLS certificate helper, reliability helpers
+src/BydShare.Sender/     "BydShare Phone": .NET MAUI Android app (capture, encode, serve, inject input)
+src/BydShare.Receiver/   "BydShare Screen": .NET MAUI Android app (decode, render, connect, input)
+web/                     Angular 22 + Angular Material web receiver
+tests/                   xUnit test projects (Protocol, Core)
+docs/                    User manuals (Arabic and English)
+build.ps1                Test + build + sign + package script
+```
 
-## التثبيت
+Architecture rule of thumb: **Android code stays thin; decisions live in `BydShare.Core` / `web/src/app/core` as pure, tested classes.**
 
-- على الجوال: `adb install -r dist/BydShare-Phone.apk`
-- على الشاشة: `adb connect <ip>` ثم `adb install -r dist/BydShare-Screen.apk`، أو انسخ الـ APK على فلاشة وثبّته من مدير الملفات.
+## Tech stack
 
-## الإعداد لمرة واحدة
+.NET 10 · .NET MAUI (Android) · Android `MediaProjection` / `MediaCodec` / `AudioPlaybackCapture` / `AccessibilityService` / NSD · TCP and a hand-written HTTP + RFC 6455 WebSocket server · Angular 22 (standalone, signals, zoneless) · Angular Material 3 · WebCodecs / MSE ([jmuxer](https://github.com/samirkumardas/jmuxer), vendored) · Web Audio · xUnit · Vitest.
 
-**على الجوال**
-1. افتح BydShare Phone وامنح إذن الإشعارات والتسجيل الصوتي عند الطلب (الصوت اختياري).
-2. فعّل خدمة BydShare في إعدادات إمكانية الوصول (زر «فتح إعدادات إمكانية الوصول») ليعمل اللمس وإدخال النص من الشاشة. الخدمة تنفّذ اللمس وتكتب في الحقل المفعّل فقط.
-3. امنح «الظهور فوق التطبيقات» (زر «السماح بالظهور فوق التطبيقات») لتفعيل: إجبار الوضع الأفقي، إبقاء الشاشة مضاءة، وفتح التطبيقات من الشريط السريع عندما يكون الجوال في الخلفية (قيود أندرويد على تشغيل الأنشطة من الخلفية).
-4. (اختياري) أضف بلاطة BydShare إلى الإعدادات السريعة. اترك «الاستماع عند فتح التطبيق» مفعّلاً.
-5. استثنِ BydShare من توفير البطارية إن كانت الشركة المصنّعة تقتل الخدمات الأمامية.
+## Performance design notes
 
-**على الشاشة (DiLink)**
-1. ثبّت BydShare Screen وافتحه مرة واحدة.
-2. للتشغيل التلقائي عند الإقلاع: من «خيارات متقدمة» اضغط «السماح بالتشغيل التلقائي» وفعّل «الظهور فوق التطبيقات» (مطلوب لتشغيل التطبيق من الخلفية في أندرويد 10+).
-3. أضف التطبيق إلى قائمة التشغيل التلقائي/الاستثناءات في إعدادات النظام إن وُجدت (DiLink قد يمنع التشغيل عند الإقلاع ويقتل تطبيقات الخلفية)، واستثنه من توفير الطاقة.
+These are **design goals, not measured results** (no real-device benchmarks yet):
 
-## الاستخدام اليومي
+- Hardware encode and decode on both ends so a weak head unit is not CPU-bound.
+- Minimal copying per frame: pooled buffers on the hot paths, one copy between `ByteBuffer` and `byte[]`.
+- Low-latency settings: `KEY_LATENCY`, `KEY_PRIORITY`, immediate output release (no clock sync), tiny send buffers with `TCP_NODELAY`.
+- Backpressure: late non-key frames are dropped and a key frame requested; adaptive bitrate reacts to queue growth and slow sends.
+- Target: video latency well under 100 ms on a direct hotspot link for the native receiver; the web receiver is expected to be slower.
 
-1. فعّل هوتسبوت الجوال وصِل الشاشة به.
-2. شغّل تطبيق الشاشة (أو يبدأ وحده عند الإقلاع): يتصل تلقائياً بالجوال.
-3. على الجوال يظهر إشعار «الشاشة متصلة — اضغط لبدء البث»: اضغطه ووافق على التقاط الشاشة (موافقة النظام مطلوبة كل جلسة).
-4. على الشاشة: المس الفيديو للتحكم. اضغط أو اسحب من الحافة السفلية لإظهار الشريط: التطبيقات المثبّتة، رجوع / الرئيسية / التطبيقات، صوت + / −، ولوحة المفاتيح (يُكتب النص في الحقل المفعّل على الجوال). يختفي الشريط تلقائياً.
-5. «خيارات متقدمة»: IP يدوي، العودة للوضع التلقائي، وضع العرض، تشغيل/إيقاف الصوت.
+## Testing
 
-## كيف تعمل الخدمة على الجوال
+| Suite | Tests | Run |
+|---|---|---|
+| Protocol (xUnit) | 59 | `dotnet test tests/BydShare.Protocol.Tests` |
+| Core (xUnit) | 172 | `dotnet test tests/BydShare.Core.Tests` |
+| Web (Vitest) | 248 | `cd web && npx ng test --watch=false` |
 
-- «الاستماع»: خدمة أمامية خفيفة (connectedDevice) تفتح المنفذ 27183 وتعلن NSD؛ لا تلتقط الشاشة. هذا يتيح للشاشة الاتصال أولاً وإظهار الإشعار.
-- «البث»: بعد الموافقة تُرقّى إلى mediaProjection وتبقى المشاركة والشاشة الافتراضية فعّالتين بين اتصالات الشاشة (لا موافقة جديدة عند إعادة الاتصال). عند إيقاف المشاركة من النظام، أو غياب الشاشة أكثر من المدة المحددة، تعود الخدمة لوضع الاستماع.
-- عند التدوير: تُحدَّث الأبعاد بعد 400ms (debounce) ويُستبدل المرمّز دون قطع الاتصال.
-- الصوت يستخدم AudioPlaybackCapture (إذن RECORD_AUDIO فقط). التطبيقات التي تمنع الالتقاط (وصوت توجيهات الخرائط) تحتاج بلوتوث السيارة.
+Android-specific code (services, codecs, accessibility) is not covered by automated tests yet.
 
-## نسخة الويب (بديل عند رفض الشاشة للتطبيق)
+## Roadmap
 
-إذا رفضت شاشة السيارة تثبيت الـ APK، افتح الرابط في متصفح الشاشة وستعرض الجوال دون تثبيت أي شيء.
+- Audio/video sync via PTS and drift compensation
+- Opus audio for weak networks
+- Delete / cursor movement and full Arabic text entry from the car keyboard
+- Configurable quick-launch apps with icons from the phone
+- Alternative links (USB, Wi-Fi Direct) and loss tolerance
+- Pairing and channel encryption (PIN / keys)
+- Clipboard and file transfer
+- Secondary virtual display instead of mirroring the main display
+- Real-device validation, benchmarks and UI test automation
 
-**الاستخدام (بدون إعداد):**
-1. فعّل هوتسبوت الجوال وصِل شاشة السيارة به، وافتح BydShare Phone (الاستماع يعمل تلقائياً).
-2. في متصفح السيارة افتح `https://<عنوان الجوال>:27185` (الأفضل) أو `http://<عنوان الجوال>:27184` — غالباً بوابة الشبكة مثل `192.168.43.1` (العنوانان ظاهران في تطبيق الجوال تحت «نسخة الويب»). **للحصول على أفضل أداء استخدم https وقبل التحذير مرة واحدة**: المتصفحات تُفعّل WebCodecs في الاتصال الآمن فقط، وعلى http العادي يُستخدم بديل MSE الأبطأ. شهادة https موقّعة ذاتياً تُنشأ على الجوال أول مرة وتُحفظ في مساحته الخاصة، وتظهر في الصفحة نصيحة صغيرة قابلة للإغلاق عند فتح http.
-3. تتصل الصفحة بنفسها؛ اضغط إشعار الجوال «اضغط لبدء البث» ووافق على الالتقاط. يظهر الفيديو ملء الشاشة.
+## Contributing
 
-**التحكم:** المس الفيديو للتحكم بالجوال. المس الحافة السفلية لإظهار الأزرار (رجوع، الرئيسية، التطبيقات، الصوت، الكتابة، التطبيقات السريعة، الشاشة الكاملة، الإعدادات) وتختفي وحدها. كل الخيارات المتقدمة (وضع العرض، الصوت، الإحصاءات، عنوان يدوي) داخل «الإعدادات» فقط.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Field reports from real phones and car screens are especially valuable.
 
-**متطلبات المتصفح:** WebCodecs (Chrome / Chromium 94 فما فوق) للأداء الأفضل، وإلا يُستخدم بديل MSE (عبر jmuxer) على المتصفحات الأقدم.
+## Security
 
-**حدود النسخة:**
-- إن لم يُعتمد https فالفيديو يمر عبر MSE (زمن تأخير أعلى وقد يتقطع قليلاً)؛ وإن تعذّر تشغيل خادم https على جهازك يبقى http يعمل.
-- زمن تأخير أعلى من التطبيق الأصلي (فك الترميز في المتصفح)، ولذلك سقف bitrate لجلسات الويب 8 Mbps وكوديك H.264 فقط.
-- الصوت يحتاج لمسة واحدة (زر «تشغيل الصوت») بسبب سياسة المتصفحات؛ والشاشة الكاملة تحتاج لمسة أيضاً.
-- الصفحة تُقدَّم من الجوال نفسه (المنفذ 27184، HTTP) وتعمل بدون إنترنت؛ الخط يُحمَّل من Google Fonts إن توفر الإنترنت وإلا يُستخدم خط النظام.
-- البروتوكول نفسه (نفس الحزم عبر WebSocket) فلا تختلف ميزات اللمس والنص والتطبيقات السريعة.
+Anyone on the hotspot can reach the phone's ports, so **set a hotspot password**. See [SECURITY.md](SECURITY.md) to report vulnerabilities privately.
 
-**التطوير:** مشروع Angular 22 + Angular Material في `web/` (`npm ci`، `npx ng test --watch=false`، `npx ng build`). الناتج يُدمج تلقائياً في تطبيق الجوال عند البناء ويُنسخ أيضاً إلى `dist/web/` بواسطة `build.ps1`. الاختبارات تتضمن متجهات توافق بايت-ببايت مشتركة مع اختبارات C# (`web/src/app/core/protocol/testdata/protocol-vectors.json`).
+## License
 
-## الاعتمادية
+[MIT](LICENSE), copyright 2026 Ahmad Jarad. The vendored [jmuxer](web/src/vendor/LICENSE-jmuxer.txt) keeps its own MIT license.
 
-- **الأحدث يفوز:** أي شاشة تُكمل الاتصال تنهي الجلسة الحالية وتحل محلها، فلا تحجب شاشة منطفئة دون إغلاق للاتصال (سيارة أُطفئت) الشاشة التالية. مهلة المصافحة 5 ثوانٍ، ومهلة الصمت 6 ثوانٍ (الشاشتان تُرسلان ping كل ثانيتين وتعيدان الاتصال عند صمت الجوال أكثر من 6 ثوانٍ)، مع TCP keep-alive.
-- **الإشعارات (أندرويد 13+):** يُطلب إذن الإشعارات عند فتح التطبيق قبل بدء الاستماع، وتظهر بطاقة تنبيه في التطبيق إن كانت الإشعارات متوقفة.
-- **المرمّز:** يستخدم CBR فقط إن دعمه، ويجرّب إعدادات أبسط عند فشل الضبط، ولا يُرسل Config قبل نجاح تشغيل المرمّز.
+## Disclaimer
 
-## ملاحظات وحدود
-
-- موافقة التقاط الشاشة مطلوبة في كل جلسة على الجوال (قيد أندرويد).
-- تطبيقات DRM تعطي شاشة سوداء.
-- اللمس المتعدد (تكبير بإصبعين) بأفضل جهد عبر ضربات متزامنة.
-- إدخال النص يُضاف في آخر الحقل المفعّل فقط (لا حذف ولا تحريك المؤشر من الشاشة).
-- فتح التطبيقات من الخلفية يعتمد على إذن «الظهور فوق التطبيقات»؛ بدونه قد يمنعه النظام.
-- قائمة التطبيقات السريعة ثابتة في `AppCatalog` (وتُعلَن في `<queries>` في manifest الجوال)؛ إضافة تطبيق = تعديل المكانين.
-- لم يُجرَّب على أجهزة حقيقية بعد (البناء والاختبارات فقط).
-
-## أفكار مستقبلية
-
-- مزامنة الصوت والفيديو عبر PTS وتعويض الانجراف.
-- تشفير الصوت (Opus) لتقليل الحزمة على الشبكات الضعيفة.
-- حذف نص/تحريك المؤشر وإدخال عربي كامل عبر لوحة مفاتيح الشاشة.
-- قائمة تطبيقات قابلة للتخصيص من الجوال (كل التطبيقات المثبّتة مع أيقوناتها).
-- تحكم مباشر بالسطوع والإشعارات وإيقاف الفيديو مؤقتاً عند عدم الحاجة (توفير البطارية).
-- اتصال USB / Wi-Fi Direct كبديل للهوتسبوت، وبروتوكول FEC لتحمّل الفقد.
-- مصادقة واقتران بين الجوال والشاشة (PIN أو مفاتيح) وتشفير القناة.
-- نقل الملفات والحافظة بين الجوال والشاشة.
-- وضع شاشة منفصلة (Virtual Display ثانية) بدل عكس الشاشة الرئيسية.
-- اختبارات UI آلية وتغطية للأجزاء الخاصة بأندرويد (حاليًا المنطق الصرف فقط هو المُختبَر).
+Not affiliated with, endorsed by, or sponsored by BYD Company Ltd. BYD and DiLink are trademarks of their respective owners. **Do not use the screen or phone while driving**; follow local laws. Provided "as is" without warranty.
