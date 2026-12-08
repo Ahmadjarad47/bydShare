@@ -10,7 +10,7 @@ namespace BydShare.Receiver.Mirror;
 public enum ConnectionState { Idle, Connecting, Streaming, Reconnecting }
 
 public readonly record struct MirrorStats(
-    int RttMs, double Fps, int BitrateKbps, long DroppedFrames, int Width, int Height, string Codec, int AudioBufferMs);
+    int RttMs, double Fps, int BitrateKbps, long DroppedFrames, int Width, int Height, string Codec, int AudioBufferMs, double DecodeMs);
 
 /// <summary>
 /// Connects to the phone, receives video/audio and renders them; sends touch and key input. Reconnects forever
@@ -326,11 +326,13 @@ public sealed class MirrorClient : IDisposable
                 await writer.WriteAsync(PacketType.Ping, PacketFlags.None, NowUs(), ReadOnlyMemory<byte>.Empty, ct).ConfigureAwait(false);
 
             long frames;
+            double decodeMs;
             ConfigPayload? config;
             int audioMs;
             lock (_gate)
             {
                 frames = _decoder?.FramesRendered ?? 0;
+                decodeMs = _decoder?.DecodeMs ?? 0;
                 config = _config;
                 audioMs = _audio?.BufferedMs ?? 0;
             }
@@ -339,7 +341,7 @@ public sealed class MirrorClient : IDisposable
 
             StatsUpdated?.Invoke(new MirrorStats(
                 s.RttMs, s.Fps, s.BitrateKbps, s.DroppedFrames, config?.Width ?? 0, config?.Height ?? 0,
-                config?.CodecMime == Codecs.Hevc ? "HEVC" : "H.264", audioMs));
+                config?.CodecMime == Codecs.Hevc ? "HEVC" : "H.264", audioMs, decodeMs));
         }
     }
 

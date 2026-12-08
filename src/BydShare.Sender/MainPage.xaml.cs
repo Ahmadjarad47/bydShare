@@ -63,6 +63,11 @@ public partial class MainPage : ContentPage
         if (!_refreshing) _cast.ListenOnLaunch = e.Value;
     }
 
+    /// <summary>"ap0: 192.168.43.1" -> "http://192.168.43.1:27184".</summary>
+    private static string WebUrl(string address) => $"http://{address[(address.LastIndexOf(' ') + 1)..]}:{ProtocolConstants.WebPort}";
+
+    private void OnSettingsToggleClicked(object? sender, EventArgs e) => SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
+
     private void OnQualityChanged(object? sender, EventArgs e)
     {
         if (!_refreshing && QualityPicker.SelectedIndex >= 0) _cast.Quality = Qualities[QualityPicker.SelectedIndex].Value;
@@ -97,6 +102,7 @@ public partial class MainPage : ContentPage
 
             var addresses = _cast.GetLocalAddresses();
             AddressLabel.Text = addresses.Count == 0 ? "لا يوجد اتصال شبكة" : string.Join(Environment.NewLine, addresses);
+            WebLabel.Text = addresses.Count == 0 ? "-" : string.Join(Environment.NewLine, addresses.Select(WebUrl));
 
             bool accessibility = _cast.IsAccessibilityEnabled;
             AccessibilityLabel.Text = accessibility ? "مفعّل — يمكن التحكم من الشاشة" : "غير مفعّل — فعّل خدمة BydShare";

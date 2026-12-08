@@ -1,5 +1,6 @@
 using Android.Media;
 using Android.Views;
+using BydShare.Core;
 
 namespace BydShare.Receiver.Mirror;
 
@@ -15,8 +16,16 @@ internal sealed class VideoDecoder : IDisposable
     private readonly Thread _outputThread;
     private volatile bool _stopping;
     private long _framesRendered;
+    private const int Ring = 64;
+    private readonly long[] _inPts = new long[Ring];
+    private readonly long[] _inTicks = new long[Ring];
+    private readonly ExponentialAverage _decodeMs = new(0.2);
+    private long _fed;
 
     public long FramesRendered => Interlocked.Read(ref _framesRendered);
+
+    /// <summary>Smoothed time from queueing a frame until it is rendered (ms).</summary>
+    public double DecodeMs => _decodeMs.Value;
 
     public VideoDecoder(string mime, int width, int height, Surface surface)
     {
@@ -75,6 +84,12 @@ internal sealed class VideoDecoder : IDisposable
             var flags = MediaCodecBufferFlags.None;
             if (isCodecConfig) flags |= MediaCodecBufferFlags.CodecConfig;
             if (isKeyFrame) flags |= MediaCodecBufferFlags.KeyFrame;
+            if (!isCodecConfig)
+            {
+                int slot = (int)(_fed++ % Ring);
+                _inPts[slot] = ptsUs;
+                _inTicks[slot] = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
             _codec.QueueInputBuffer(index, 0, length, ptsUs, flags);
             return true;
         }
@@ -94,6 +109,7 @@ internal sealed class VideoDecoder : IDisposable
             {
                 int index = _codec.DequeueOutputBuffer(info, 10_000);
                 if (index < 0) continue;
+                RecordDecodeTime(info.PresentationTimeUs);
                 _codec.ReleaseOutputBuffer(index, true);
                 Interlocked.Increment(ref _framesRendered);
             }
@@ -101,6 +117,17 @@ internal sealed class VideoDecoder : IDisposable
         catch (Exception ex)
         {
             if (!_stopping) BydLog.E("Decoder output loop failed", ex);
+        }
+    }
+
+    private void RecordDecodeTime(long ptsUs)
+    {
+        for (int i = 0; i < Ring; i++)
+        {
+            if (_inTicks[i] == 0 || _inPts[i] != ptsUs) continue;
+            _decodeMs.Add((System.Diagnostics.Stopwatch.GetTimestamp() - _inTicks[i]) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            _inTicks[i] = 0;
+            return;
         }
     }
 

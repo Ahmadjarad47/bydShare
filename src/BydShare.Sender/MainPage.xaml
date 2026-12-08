@@ -31,6 +31,9 @@
                     <Label x:Name="AddressLabel" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextMain}"
                            FlowDirection="LeftToRight" HorizontalTextAlignment="Start" />
                     <Label x:Name="PortLabel" FontSize="14" TextColor="{StaticResource TextMuted}" />
+                    <Label Text="نسخة الويب (متصفح السيارة)" FontSize="13" Margin="0,8,0,0" TextColor="{StaticResource TextMuted}" />
+                    <Label x:Name="WebLabel" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource Primary}"
+                           FlowDirection="LeftToRight" HorizontalTextAlignment="Start" />
                 </VerticalStackLayout>
             </Border>
 
@@ -50,7 +53,7 @@
                     <Label x:Name="AccessibilityLabel" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextMain}" />
                     <Button x:Name="AccessibilityButton"
                             Text="فتح إعدادات إمكانية الوصول"
-                            HeightRequest="46"
+                            HeightRequest="56"
                             CornerRadius="12"
                             BackgroundColor="{StaticResource Accent}"
                             TextColor="{StaticResource TextMain}"
@@ -58,6 +61,8 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Button x:Name="SettingsToggle" Text="الإعدادات" HeightRequest="56" CornerRadius="16" BackgroundColor="{StaticResource Accent}" TextColor="{StaticResource TextMain}" Clicked="OnSettingsToggleClicked" />
+            <VerticalStackLayout x:Name="SettingsPanel" Spacing="16" IsVisible="False">
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
@@ -91,13 +96,14 @@
                            FontSize="12" TextColor="{StaticResource TextMuted}" />
                     <Button x:Name="OverlayButton"
                             Text="السماح بالظهور فوق التطبيقات"
-                            HeightRequest="46"
+                            HeightRequest="56"
                             CornerRadius="12"
                             BackgroundColor="{StaticResource Accent}"
                             TextColor="{StaticResource TextMain}"
                             Clicked="OnOverlayClicked" />
                 </VerticalStackLayout>
             </Border>
+            </VerticalStackLayout>
 
             <Label Text="١) فعّل هوتسبوت الجوال وصِل شاشة السيارة به.  ٢) افتح تطبيق الشاشة على السيارة (يتصل تلقائياً).  ٣) اضغط الإشعار «اضغط لبدء البث» ووافق على التقاط الشاشة. يمكنك أيضاً استخدام زر BydShare في الإعدادات السريعة."
                    FontSize="13" TextColor="{StaticResource TextMuted}" />

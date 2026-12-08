@@ -151,3 +151,34 @@ public class DisconnectWatchdogTests
         Assert.False(w.IsExpired(T0.AddDays(1)));
     }
 }
+
+public class ExponentialAverageTests
+{
+    [Fact]
+    public void FirstSampleSeeds_ThenSmooths()
+    {
+        var avg = new ExponentialAverage(0.5);
+        Assert.Equal(10, avg.Add(10));
+        Assert.Equal(15, avg.Add(20));
+        Assert.Equal(15, avg.Value);
+    }
+
+    [Fact]
+    public void Reset_StartsOver()
+    {
+        var avg = new ExponentialAverage(0.5);
+        avg.Add(100);
+        avg.Reset();
+        Assert.Equal(0, avg.Value);
+        Assert.Equal(4, avg.Add(4));
+    }
+
+    [Fact]
+    public void ConvergesTowardsConstantInput()
+    {
+        var avg = new ExponentialAverage(0.2);
+        avg.Add(0);
+        for (int i = 0; i < 100; i++) avg.Add(8);
+        Assert.InRange(avg.Value, 7.99, 8.0);
+    }
+}

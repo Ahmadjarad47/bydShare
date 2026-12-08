@@ -1,0 +1,61 @@
+<div
+  #stage
+  class="stage"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerCancel()"
+  (contextmenu)="$event.preventDefault()"
+>
+  <canvas
+    #canvas
+    class="surface"
+    [hidden]="session.rendererKind() === 'mse'"
+    [style.left.px]="placement().x"
+    [style.top.px]="placement().y"
+    [style.width.px]="placement().width"
+    [style.height.px]="placement().height"
+  ></canvas>
+  <video
+    #video
+    class="surface"
+    muted
+    playsinline
+    [hidden]="session.rendererKind() !== 'mse'"
+    [style.left.px]="placement().x"
+    [style.top.px]="placement().y"
+    [style.width.px]="placement().width"
+    [style.height.px]="placement().height"
+  ></video>
+</div>
+
+@if (settings.showStats()) {
+  <div class="stats" dir="ltr">{{ statsText() }}</div>
+}
+
+@if (showAudioPrompt()) {
+  <button mat-flat-button class="big audio-prompt" (click)="enableAudio()">تشغيل الصوت</button>
+}
+
+<!-- Touching the bottom edge reveals the controls; they hide again by themselves. -->
+<div class="edge" (pointerdown)="showChrome()" aria-hidden="true"></div>
+
+<nav class="chrome" [class.visible]="chromeVisible()" aria-label="أزرار التحكم">
+  @if (session.apps().length > 0) {
+    <div class="row dock">
+      @for (app of session.apps(); track app.package) {
+        <button mat-flat-button class="big" (click)="launch(app)">{{ app.label }}</button>
+      }
+    </div>
+  }
+  <div class="row">
+    <button mat-tonal-button class="big" (click)="key(KeyCode.Back)">رجوع</button>
+    <button mat-tonal-button class="big" (click)="key(KeyCode.Home)">الرئيسية</button>
+    <button mat-tonal-button class="big" (click)="key(KeyCode.Recents)">التطبيقات</button>
+    <button mat-tonal-button class="big" (click)="key(KeyCode.VolumeDown)">صوت −</button>
+    <button mat-tonal-button class="big" (click)="key(KeyCode.VolumeUp)">صوت +</button>
+    <button mat-tonal-button class="big" (click)="openKeyboard()">كتابة</button>
+    <button mat-tonal-button class="big" (click)="toggleFullscreen()">{{ fullscreen() ? 'خروج من الشاشة الكاملة' : 'شاشة كاملة' }}</button>
+    <button mat-tonal-button class="big" (click)="openSettings()">الإعدادات</button>
+  </div>
+</nav>

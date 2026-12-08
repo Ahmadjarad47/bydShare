@@ -140,7 +140,7 @@ public partial class MainPage : ContentPage
     private void ShowStats(MirrorStats s)
     {
         DebugLabel.Text = $"{s.Width}x{s.Height} {s.Codec} | {s.Fps:0} fps | {s.BitrateKbps / 1000.0:0.0} Mbps | " +
-                          $"RTT {(s.RttMs >= 0 ? s.RttMs + " ms" : "-")} | drops {s.DroppedFrames} | audio {s.AudioBufferMs} ms";
+                          $"RTT {(s.RttMs >= 0 ? s.RttMs + " ms" : "-")} | decode {s.DecodeMs:0.0} ms | drops {s.DroppedFrames} | audio {s.AudioBufferMs} ms";
     }
 
     private void OnDebugTapped(object? sender, TappedEventArgs e) => DebugLabel.IsVisible = !DebugLabel.IsVisible;

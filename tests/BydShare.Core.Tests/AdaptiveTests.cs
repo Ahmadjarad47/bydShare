@@ -134,3 +134,30 @@ public class StatsCalculatorTests
         Assert.Equal(30, calc.Update(500, 15, 0, 0, 1).Fps, 3);
     }
 }
+
+public class BitrateCeilingTests
+{
+    [Fact]
+    public void WebCeiling_CapsStartAndGrowth()
+    {
+        var c = new BitrateController(QualityPreset.Auto, ceilingBps: 8_000_000);
+        Assert.Equal(8_000_000, c.CurrentBps);
+        for (int i = 0; i < 100; i++) c.Update(new LinkSample(0, 0, 1));
+        Assert.Equal(8_000_000, c.CurrentBps);
+    }
+
+    [Fact]
+    public void Ceiling_BelowPresetFloor_StillHonoured()
+    {
+        var c = new BitrateController(QualityPreset.High, ceilingBps: 6_000_000);
+        Assert.Equal(6_000_000, c.CurrentBps);
+    }
+
+    [Fact]
+    public void Ceiling_AboveAbsoluteMax_DoesNotRaiseLimits()
+    {
+        var c = new BitrateController(QualityPreset.Auto, ceilingBps: 50_000_000);
+        for (int i = 0; i < 200; i++) c.Update(new LinkSample(0, 0, 1));
+        Assert.Equal(BitrateController.AbsoluteMaxBps, c.CurrentBps);
+    }
+}

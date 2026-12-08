@@ -97,3 +97,24 @@ public sealed class DisconnectWatchdog(TimeSpan limit)
     public bool IsExpired(DateTime now) =>
         _armed && !_clientConnected && limit > TimeSpan.Zero && now - _since >= limit;
 }
+
+/// <summary>Exponential moving average (e.g. per-frame decode time) without storing samples.</summary>
+public sealed class ExponentialAverage(double alpha = 0.2)
+{
+    private bool _seeded;
+
+    public double Value { get; private set; }
+
+    public double Add(double sample)
+    {
+        Value = _seeded ? Value + alpha * (sample - Value) : sample;
+        _seeded = true;
+        return Value;
+    }
+
+    public void Reset()
+    {
+        _seeded = false;
+        Value = 0;
+    }
+}

@@ -106,7 +106,7 @@ public class ScreenCastService : Service
         _wakeLock = new CastWakeLock(this);
         var session = new ClientSession(() => ScreenMetrics.Get(this), new AccessibilityInjectorProxy(),
             new AndroidRemoteControl(), _screenWatcher);
-        _server = new StreamServer(session, _gate, _consent.ShowConsentNeeded);
+        _server = new StreamServer(session, _gate, _consent.ShowConsentNeeded, new AndroidAssetSource());
         _server.SessionStarted += OnReceiverConnected;
         _server.SessionEnded += OnReceiverLeft;
 

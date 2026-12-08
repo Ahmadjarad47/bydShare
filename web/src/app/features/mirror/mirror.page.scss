@@ -1,0 +1,75 @@
+:host {
+  position: fixed;
+  inset: 0;
+  display: block;
+  background: #000;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.surface {
+  position: absolute;
+  background: #000;
+  pointer-events: none; // the stage receives the pointer events
+  object-fit: fill;
+}
+
+.stats {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--byd-scrim);
+  color: var(--byd-accent);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.audio-prompt {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+}
+
+.edge {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 40px;
+}
+
+.chrome {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--byd-fade) ease;
+
+  &.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 28px;
+  background: var(--byd-scrim);
+  backdrop-filter: none; // keep it cheap on weak car browsers
+}

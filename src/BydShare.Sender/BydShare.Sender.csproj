@@ -22,6 +22,14 @@
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#1F4D3A" BaseSize="128,128" />
 	</ItemGroup>
 
+	<!-- Embeds the built web receiver (web/dist) as Android assets under "web/". Skipped when the web app has not been built. -->
+	<PropertyGroup>
+		<WebDistDir>$(MSBuildThisFileDirectory)..\..\web\dist\bydshare-web\browser\</WebDistDir>
+	</PropertyGroup>
+	<ItemGroup Condition="Exists('$(WebDistDir)index.html')">
+		<MauiAsset Include="$(WebDistDir)**\*" LogicalName="web/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />

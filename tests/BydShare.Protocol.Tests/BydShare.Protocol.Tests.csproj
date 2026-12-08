@@ -15,4 +15,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Shared with the web app tests (web/src/app/core/protocol/protocol.spec.ts) to prove byte compatibility. -->
+    <Content Include="../../web/src/app/core/protocol/testdata/protocol-vectors.json" Link="protocol-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

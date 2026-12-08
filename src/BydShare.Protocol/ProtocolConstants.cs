@@ -3,6 +3,9 @@ namespace BydShare.Protocol;
 public static class ProtocolConstants
 {
     public const int DefaultPort = 27183;
+
+    /// <summary>HTTP + WebSocket port serving the web receiver (same packets as the TCP protocol).</summary>
+    public const int WebPort = 27184;
     public const string NsdServiceType = "_bydshare._tcp";
     public const int ProtocolVersion = 2;
     public const int HeaderSize = 14;

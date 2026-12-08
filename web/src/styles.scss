@@ -1,0 +1,100 @@
+@use '@angular/material' as mat;
+
+// Material 3 theme with the raad-ui palette: forest green + wheat gold on warm off-white, light/dark by system.
+html {
+  color-scheme: light dark;
+  @include mat.theme(
+    (
+      color: (
+        theme-type: color-scheme,
+        primary: mat.$green-palette,
+      ),
+      typography: (
+        plain-family: "'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif",
+        brand-family: "'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif",
+      ),
+      density: 0,
+    )
+  );
+}
+
+:root {
+  --mat-sys-primary: #1f4d3a;
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-container: #d3e8dd;
+  --mat-sys-on-primary-container: #033530;
+  --mat-sys-secondary: #7d6c4c;
+  --mat-sys-on-secondary: #ffffff;
+  --mat-sys-secondary-container: #d9b26f;
+  --mat-sys-on-secondary-container: #261a00;
+  --mat-sys-surface: #f5f4ef;
+  --mat-sys-background: #f5f4ef;
+  --mat-sys-surface-container: #ffffff;
+  --mat-sys-surface-container-high: #faf9f5;
+  --mat-sys-on-surface: #1c1f1e;
+  --mat-sys-on-surface-variant: #5f6662;
+  --mat-sys-outline: #d2ccb9;
+  --mat-sys-outline-variant: #e4e0d3;
+  --byd-accent: #d9b26f;
+  --byd-ink: #1c1f1e;
+  --byd-scrim: rgb(0 0 0 / 0.55);
+  --byd-fade: 180ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mat-sys-primary: #5a9b8f;
+    --mat-sys-on-primary: #04211e;
+    --mat-sys-primary-container: #1f4d3a;
+    --mat-sys-on-primary-container: #d3e8dd;
+    --mat-sys-secondary: #c9b98c;
+    --mat-sys-on-secondary: #261a00;
+    --mat-sys-secondary-container: #5b4a22;
+    --mat-sys-on-secondary-container: #f3dfaf;
+    --mat-sys-surface: #0b1514;
+    --mat-sys-background: #0b1514;
+    --mat-sys-surface-container: #111e1c;
+    --mat-sys-surface-container-high: #142321;
+    --mat-sys-on-surface: #e8ece9;
+    --mat-sys-on-surface-variant: #a3b0ab;
+    --mat-sys-outline: #2f4540;
+    --mat-sys-outline-variant: #22332f;
+    --byd-accent: #c9b98c;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+// Car-screen friendly touch targets: every Material button is at least 56px tall.
+.mat-mdc-button-base.big,
+.mat-mdc-button.big,
+.mat-mdc-unelevated-button.big,
+.mat-mdc-outlined-button.big {
+  min-height: 56px;
+  min-width: 96px;
+  padding-inline: 24px;
+  font-size: 18px;
+}
+
+// Only short fades; no other animation anywhere.
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --byd-fade: 0ms;
+  }
+}

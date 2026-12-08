@@ -32,7 +32,7 @@
                         <Label Text="٣) اضغط الإشعار على الجوال لبدء البث" FontSize="13" TextColor="{DynamicResource TextMuted}" />
                     </VerticalStackLayout>
 
-                    <Button Text="خيارات متقدمة"
+                    <Button Text="الإعدادات"
                             HeightRequest="42"
                             CornerRadius="12"
                             BackgroundColor="{DynamicResource Accent}"
@@ -111,12 +111,12 @@
             <VerticalStackLayout Spacing="10" FlowDirection="RightToLeft">
                 <HorizontalStackLayout x:Name="Dock" Spacing="8" HorizontalOptions="Center" IsVisible="False" />
                 <HorizontalStackLayout Spacing="8" HorizontalOptions="Center" FlowDirection="LeftToRight">
-                    <Button Text="رجوع" WidthRequest="96" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnBackClicked" />
-                    <Button Text="الرئيسية" WidthRequest="96" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnHomeClicked" />
-                    <Button Text="التطبيقات" WidthRequest="96" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnRecentsClicked" />
-                    <Button Text="صوت −" WidthRequest="72" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnVolumeDownClicked" />
-                    <Button Text="صوت +" WidthRequest="72" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnVolumeUpClicked" />
-                    <Button Text="لوحة المفاتيح" WidthRequest="112" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnKeyboardClicked" />
+                    <Button Text="رجوع" WidthRequest="96" HeightRequest="56" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnBackClicked" />
+                    <Button Text="الرئيسية" WidthRequest="96" HeightRequest="56" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnHomeClicked" />
+                    <Button Text="التطبيقات" WidthRequest="96" HeightRequest="56" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnRecentsClicked" />
+                    <Button Text="صوت −" WidthRequest="72" HeightRequest="56" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnVolumeDownClicked" />
+                    <Button Text="صوت +" WidthRequest="72" HeightRequest="56" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnVolumeUpClicked" />
+                    <Button Text="لوحة المفاتيح" WidthRequest="112" HeightRequest="56" CornerRadius="20" BackgroundColor="{DynamicResource Accent}" TextColor="#1C1F1E" Clicked="OnKeyboardClicked" />
                 </HorizontalStackLayout>
             </VerticalStackLayout>
         </Border>

@@ -7,7 +7,9 @@ namespace BydShare.Sender.Cast;
 /// <summary>One receiver connection: handshake, video/audio lifetime, input, app launching, ping handling.</summary>
 internal sealed class ClientSession
 {
-    private const int SendBufferBytes = 256 * 1024;
+
+    /// <summary>Browsers decode slower than MediaCodec, so web sessions use a lower bitrate ceiling.</summary>
+    public const int WebBitrateCeilingBps = 8_000_000;
 
     private readonly Func<ScreenSize> _phoneScreen;
     private readonly IInputInjector _input;
@@ -22,13 +24,10 @@ internal sealed class ClientSession
         _screenWatcher = screenWatcher;
     }
 
-    /// <summary>Reads the receiver's Hello (before any screen-capture consent is needed).</summary>
+    /// <summary>Reads the receiver's Hello over any stream (TCP or WebSocket), before screen-capture consent is needed.</summary>
     public static async Task<(PacketReader Reader, PacketWriter Writer, HelloPayload Hello)> HandshakeAsync(
-        TcpClient client, CancellationToken ct)
+        Stream stream, CancellationToken ct)
     {
-        client.NoDelay = true;
-        client.SendBufferSize = SendBufferBytes;
-        var stream = client.GetStream();
         var reader = new PacketReader(stream);
         var writer = new PacketWriter(stream);
         try
@@ -48,7 +47,7 @@ internal sealed class ClientSession
         }
     }
 
-    public async Task RunAsync(PacketReader reader, PacketWriter writer, HelloPayload hello, ProjectionContext projection, CancellationToken ct)
+    public async Task RunAsync(PacketReader reader, PacketWriter writer, HelloPayload hello, ProjectionContext projection, bool isWeb, CancellationToken ct)
     {
         BydLog.D($"Hello: {hello.ScreenWidth}x{hello.ScreenHeight}@{hello.DensityDpi} codecs=[{string.Join(",", hello.SupportedCodecs)}] audio={hello.WantsAudio}");
 
@@ -63,7 +62,8 @@ internal sealed class ClientSession
         Action? onScreenChanged = null;
         try
         {
-            pipeline = new VideoPipeline(writer, projection, mime, info, phone.DensityDpi, AppSettings.Quality);
+            pipeline = new VideoPipeline(writer, projection, mime, info, phone.DensityDpi, AppSettings.Quality,
+                isWeb ? WebBitrateCeilingBps : null);
             var (width, height) = EncodeSizeFor(phone, hello, info, mime);
             await pipeline.StartAsync(width, height, phone.Rotation, sessionCts.Token).ConfigureAwait(false);
             await SendAppListAsync(writer, sessionCts.Token).ConfigureAwait(false);

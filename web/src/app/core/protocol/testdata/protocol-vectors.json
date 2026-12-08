@@ -1,0 +1,191 @@
+{
+  "payloads": [
+    {
+      "name": "hello-both-codecs",
+      "kind": "hello",
+      "value": {
+        "protocolVersion": 2,
+        "screenWidth": 1920,
+        "screenHeight": 1080,
+        "densityDpi": 240,
+        "codecs": [
+          "video/avc",
+          "video/hevc"
+        ],
+        "wantsAudio": true
+      },
+      "payloadHex": "000000020000078000000438000000f0010209766964656f2f6176630a766964656f2f68657663"
+    },
+    {
+      "name": "hello-avc-only",
+      "kind": "hello",
+      "value": {
+        "protocolVersion": 2,
+        "screenWidth": 1280,
+        "screenHeight": 720,
+        "densityDpi": 160,
+        "codecs": [
+          "video/avc"
+        ],
+        "wantsAudio": false
+      },
+      "payloadHex": "0000000200000500000002d0000000a0000109766964656f2f617663"
+    },
+    {
+      "name": "config-hevc",
+      "kind": "config",
+      "value": {
+        "codecMime": "video/hevc",
+        "width": 1280,
+        "height": 720,
+        "rotation": 90
+      },
+      "payloadHex": "00000500000002d00000005a0a766964656f2f68657663"
+    },
+    {
+      "name": "config-avc",
+      "kind": "config",
+      "value": {
+        "codecMime": "video/avc",
+        "width": 480,
+        "height": 1072,
+        "rotation": 0
+      },
+      "payloadHex": "000001e0000004300000000009766964656f2f617663"
+    },
+    {
+      "name": "touch-down",
+      "kind": "touch",
+      "value": {
+        "action": 0,
+        "pointerId": 3,
+        "x": 0.25,
+        "y": 0.75
+      },
+      "payloadHex": "00033e8000003f400000"
+    },
+    {
+      "name": "touch-move",
+      "kind": "touch",
+      "value": {
+        "action": 1,
+        "pointerId": 0,
+        "x": 0.5,
+        "y": 0.125
+      },
+      "payloadHex": "01003f0000003e000000"
+    },
+    {
+      "name": "touch-cancel",
+      "kind": "touch",
+      "value": {
+        "action": 3,
+        "pointerId": 1,
+        "x": 0,
+        "y": 1
+      },
+      "payloadHex": "0301000000003f800000"
+    },
+    {
+      "name": "key-back",
+      "kind": "key",
+      "value": {
+        "key": 1
+      },
+      "payloadHex": "01"
+    },
+    {
+      "name": "key-volume-up",
+      "kind": "key",
+      "value": {
+        "key": 4
+      },
+      "payloadHex": "04"
+    },
+    {
+      "name": "text-arabic-emoji",
+      "kind": "text",
+      "value": {
+        "text": "مرحبا \uD83D\uDE97"
+      },
+      "payloadHex": "0000000fd985d8b1d8add8a8d8a720f09f9a97"
+    },
+    {
+      "name": "text-empty",
+      "kind": "text",
+      "value": {
+        "text": ""
+      },
+      "payloadHex": "00000000"
+    },
+    {
+      "name": "launch-waze",
+      "kind": "launchApp",
+      "value": {
+        "package": "com.waze"
+      },
+      "payloadHex": "08636f6d2e77617a65"
+    },
+    {
+      "name": "applist-two",
+      "kind": "appList",
+      "value": {
+        "packages": [
+          "com.waze",
+          "com.spotify.music"
+        ]
+      },
+      "payloadHex": "0208636f6d2e77617a6511636f6d2e73706f746966792e6d75736963"
+    },
+    {
+      "name": "applist-empty",
+      "kind": "appList",
+      "value": {
+        "packages": []
+      },
+      "payloadHex": "00"
+    }
+  ],
+  "packets": [
+    {
+      "name": "ping",
+      "type": 8,
+      "flags": 0,
+      "ptsUs": 42,
+      "payloadHex": "",
+      "packetHex": "080000000000000000000000002a"
+    },
+    {
+      "name": "video-keyframe",
+      "type": 3,
+      "flags": 1,
+      "ptsUs": 123456789,
+      "payloadHex": "0000000167",
+      "packetHex": "03010000000500000000075bcd150000000167"
+    },
+    {
+      "name": "video-codec-config",
+      "type": 3,
+      "flags": 2,
+      "ptsUs": 0,
+      "payloadHex": "000000016742c01e",
+      "packetHex": "0302000000080000000000000000000000016742c01e"
+    },
+    {
+      "name": "config-packet",
+      "type": 2,
+      "flags": 0,
+      "ptsUs": 0,
+      "payloadHex": "000001e0000004300000005a09766964656f2f617663",
+      "packetHex": "0200000000160000000000000000000001e0000004300000005a09766964656f2f617663"
+    },
+    {
+      "name": "large-pts",
+      "type": 4,
+      "flags": 0,
+      "ptsUs": 9007199254740991,
+      "payloadHex": "0102",
+      "packetHex": "040000000002001fffffffffffff0102"
+    }
+  ]
+}

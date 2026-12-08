@@ -24,7 +24,7 @@ public sealed class BitrateController
     private int _encoderMax = AbsoluteMaxBps;
     private int _healthy;
 
-    public BitrateController(QualityPreset preset)
+    public BitrateController(QualityPreset preset, int? ceilingBps = null)
     {
         (int start, int ceiling, int floor) = preset switch
         {
@@ -33,8 +33,8 @@ public sealed class BitrateController
             QualityPreset.Saver => (4_000_000, 6_000_000, 2_000_000),
             _ => (12_000_000, 20_000_000, 2_000_000),
         };
-        _presetFloor = floor;
-        _presetCeiling = ceiling;
+        _presetFloor = Math.Min(floor, ceilingBps ?? floor);
+        _presetCeiling = ceilingBps is { } cap ? Math.Min(ceiling, Math.Max(cap, AbsoluteMinBps)) : ceiling;
         CurrentBps = Clamp(start);
     }
 

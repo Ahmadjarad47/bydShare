@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-  Runs the tests, then builds both apps in Release (signed APKs) and copies them to dist/.
+  Runs the .NET and web tests, builds the web receiver, then builds both apps in Release (signed APKs; the web
+  build is embedded in the phone app) and copies everything to dist/.
 
 .DESCRIPTION
   Signing, in order of preference:
@@ -11,7 +12,7 @@
        and signing.props is written for it.
 
 .EXAMPLE
-  ./build.ps1                # tests + Release APKs -> dist/
+  ./build.ps1                # tests + web build + Release APKs -> dist/ (APKs and dist/web)
   ./build.ps1 -SkipTests
 #>
 param(
@@ -69,6 +70,18 @@ if (-not $SkipTests) {
     Invoke-Step 'Tests' { dotnet test BydShare.sln -c Debug }
 }
 
+# --- 1b. web receiver (Angular): tests, then a production build that the phone app embeds as assets ---
+$webDir = Join-Path $PSScriptRoot 'web'
+Push-Location $webDir
+try {
+    if (-not (Test-Path (Join-Path $webDir 'node_modules'))) { Invoke-Step 'Web: npm ci' { npm ci } }
+    if (-not $SkipTests) { Invoke-Step 'Web tests' { npx ng test --watch=false } }
+    Invoke-Step 'Web build (production)' { npx ng build --configuration production --base-href / }
+}
+finally { Pop-Location }
+$webOut = Join-Path $webDir 'dist/bydshare-web/browser'
+if (-not (Test-Path (Join-Path $webOut 'index.html'))) { throw 'Web build output not found' }
+
 # --- 2. signing ---
 $signingArgs = @()
 if ($env:BYDSHARE_KEYSTORE) {
@@ -93,6 +106,8 @@ else {
 $dist = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 Get-ChildItem $dist -Filter *.apk -ErrorAction SilentlyContinue | Remove-Item -Force
+Remove-Item (Join-Path $dist 'web') -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item $webOut (Join-Path $dist 'web') -Recurse -Force   # also hostable on any static server (needs the phone's /ws)
 
 foreach ($app in @(
         @{ Project = 'src/BydShare.Sender'; Id = 'com.bydshare.sender'; Name = 'BydShare-Phone' },
@@ -110,4 +125,5 @@ foreach ($app in @(
 
 Write-Host ''
 Write-Host 'Done:' -ForegroundColor Green
+Write-Host "  $(Join-Path $dist 'web')  (web receiver, also embedded in BydShare-Phone.apk)"
 Get-ChildItem $dist -Filter *.apk | ForEach-Object { '  {0}  ({1:N1} MB)' -f $_.FullName, ($_.Length / 1MB) }
