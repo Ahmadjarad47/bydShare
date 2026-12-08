@@ -158,6 +158,11 @@ build.ps1                اختبارات + بناء + توقيع + تجميع
 
 أي جهاز على الهوتسبوت يستطيع الوصول إلى منافذ الجوال، لذا **ضع كلمة مرور للهوتسبوت**. للإبلاغ الخاص عن ثغرة انظر [SECURITY.md](SECURITY.md).
 
+## المطوّر
+
+تصميم وتطوير **أحمد جراد (Ahmad Jarad)** — [@Ahmadjarad47](https://github.com/Ahmadjarad47).
+للأسئلة والأفكار وتقارير التجربة: [افتح Issue](https://github.com/Ahmadjarad47/bydShare/issues/new/choose).
+
 ## الرخصة
 
 [MIT](LICENSE)، حقوق النشر 2026 Ahmad Jarad. مكتبة [jmuxer](web/src/vendor/LICENSE-jmuxer.txt) المضمّنة تحتفظ برخصة MIT الخاصة بها.

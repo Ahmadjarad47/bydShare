@@ -3,6 +3,10 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Authors>Ahmad Jarad</Authors>
+    <Company>Ahmad Jarad</Company>
+    <Copyright>Copyright (c) 2026 Ahmad Jarad</Copyright>
+    <RepositoryUrl>https://github.com/Ahmadjarad47/bydShare</RepositoryUrl>
     <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And Exists('C:\Android\Sdk')">C:\Android\Sdk</AndroidSdkDirectory>
     <JavaSdkDirectory Condition="'$(JavaSdkDirectory)' == '' And Exists('C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot')">C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot</JavaSdkDirectory>
   </PropertyGroup>

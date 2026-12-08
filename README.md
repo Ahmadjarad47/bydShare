@@ -158,6 +158,11 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code 
 
 Anyone on the hotspot can reach the phone's ports, so **set a hotspot password**. See [SECURITY.md](SECURITY.md) to report vulnerabilities privately.
 
+## Author
+
+Designed and developed by **Ahmad Jarad** ([@Ahmadjarad47](https://github.com/Ahmadjarad47)).
+Questions, ideas and field reports: [open an issue](https://github.com/Ahmadjarad47/bydShare/issues/new/choose).
+
 ## License
 
 [MIT](LICENSE), copyright 2026 Ahmad Jarad. The vendored [jmuxer](web/src/vendor/LICENSE-jmuxer.txt) keeps its own MIT license.

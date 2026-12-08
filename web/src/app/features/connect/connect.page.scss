@@ -49,3 +49,12 @@
   inset-block-end: 16px;
   inset-inline-end: 16px;
 }
+
+.credit {
+  position: absolute;
+  inset-block-end: 28px;
+  inset-inline-start: 16px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}

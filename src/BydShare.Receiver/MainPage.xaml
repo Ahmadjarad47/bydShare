@@ -67,6 +67,10 @@
                                 BackgroundColor="{DynamicResource Border}" TextColor="{DynamicResource TextMain}"
                                 Clicked="OnOverlayPermissionClicked" />
                     </VerticalStackLayout>
+
+                    <Label Text="تطوير: أحمد جراد (Ahmad Jarad) · الإصدار 0.1"
+                           HorizontalTextAlignment="Center"
+                           FontSize="12" TextColor="{DynamicResource TextMuted}" />
                 </VerticalStackLayout>
             </ScrollView>
         </Border>

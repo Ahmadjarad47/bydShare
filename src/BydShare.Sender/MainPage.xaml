@@ -126,6 +126,10 @@
 
             <Label Text="١) فعّل هوتسبوت الجوال وصِل شاشة السيارة به.  ٢) افتح تطبيق الشاشة على السيارة (يتصل تلقائياً).  ٣) اضغط الإشعار «اضغط لبدء البث» ووافق على التقاط الشاشة. يمكنك أيضاً استخدام زر BydShare في الإعدادات السريعة."
                    FontSize="13" TextColor="{StaticResource TextMuted}" />
+
+            <Label Text="تطوير: أحمد جراد (Ahmad Jarad) · الإصدار 0.1&#10;github.com/Ahmadjarad47/bydShare"
+                   HorizontalTextAlignment="Center" Margin="0,8,0,4"
+                   FontSize="12" TextColor="{StaticResource TextMuted}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

@@ -2,7 +2,7 @@
 
 > **Early release (v0.1.0):** the project builds and passes its automated tests, but it has **not yet been tested on real phones or car screens**. This manual describes what the apps are designed to do. Feedback and field reports are very welcome via [Issues](https://github.com/Ahmadjarad47/bydShare/issues).
 
-**Arabic (primary):** [دليل المستخدم](USER_MANUAL.ar.md) · **Project home:** [README](../README.md)
+**Arabic (primary):** [دليل المستخدم](USER_MANUAL.ar.md) · **Project home:** [README](../README.md) · **Developer:** Ahmad Jarad ([@Ahmadjarad47](https://github.com/Ahmadjarad47))
 
 ## Contents
 

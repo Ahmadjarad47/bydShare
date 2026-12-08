@@ -4,7 +4,7 @@
 
 > **إصدار مبكر (v0.1.0):** المشروع مبني ومُختبَر برمجياً (اختبارات آلية)، لكنه **لم يُجرَّب بعد على أجهزة حقيقية**. الدليل يصف ما صُمّم التطبيق ليفعله. ملاحظاتك وتجاربك مرحَّب بها عبر [Issues](https://github.com/Ahmadjarad47/bydShare/issues).
 
-**الإنجليزية:** [User Manual](USER_MANUAL.md) · **الرئيسية:** [README.ar.md](../README.ar.md)
+**الإنجليزية:** [User Manual](USER_MANUAL.md) · **الرئيسية:** [README.ar.md](../README.ar.md) · **المطوّر:** أحمد جراد ([@Ahmadjarad47](https://github.com/Ahmadjarad47))
 
 ## المحتويات
 

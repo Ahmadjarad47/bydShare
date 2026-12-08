@@ -28,6 +28,7 @@ import { SettingsDialog } from '../dialogs/settings.dialog';
       }
     </main>
     <button mat-button class="big settings" (click)="openSettings()">الإعدادات</button>
+    <p class="credit">تطوير: أحمد جراد (Ahmad Jarad)</p>
   `,
   styleUrl: './connect.page.scss',
 })
