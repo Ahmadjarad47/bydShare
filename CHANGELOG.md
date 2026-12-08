@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - **New logo, splash screens and UI** across the phone app, the screen app and the web receiver (raad-ui design system, IBM Plex Sans Arabic bundled for the apps, vector line icons, light/dark themes).
+- Automated guard (ResourceKeyGuardTests) that fails on unknown resource keys and on literal-key Resources indexers in both MAUI apps; all code lookups go through AppResources.
+- Readiness rows now show a green check-in-circle / amber warning badge; the settings expander has a labelled, circled chevron.
+- Connection card labels each address by interface (phone hotspot for the car / Wi-Fi network) and hides cellular, loopback and VPN interfaces.
+- Readiness rows for battery-optimisation exemption (all devices) and keep-alive guidance for Xiaomi / Redmi / POCO (autostart page, recents lock).
 - **Resolution setting** (Auto / 720p / 1080p / Native) on both receivers; the initial bitrate scales with the picture size.
 
 ### Fixed / changed (real-device feedback and audit)
@@ -19,7 +23,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [0.1.0] - 2026-12-08
 
-First public, **early release**. Built and covered by automated tests (59 protocol, 236 core, 266 web); **not yet validated on real phones or car screens**.
+First public, **early release**. Built and covered by automated tests (59 protocol, 280 core, 266 web); **not yet validated on real phones or car screens**.
 
 ### Added
 

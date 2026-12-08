@@ -111,7 +111,7 @@ Do these once:
 - [ ] **Display over other apps:** in the app's **Settings** tap **Allow display over other apps** and enable it. Needed for "Force landscape", "Keep phone awake", and launching apps from the dock while the phone is in the background.
 - [ ] **Capture prompt (Android 14+):** choose **entire screen** if the system offers "share one app" (BydShare asks for the entire screen by default).
 - [ ] **Audio (optional):** allow the recording permission when asked.
-- [ ] **Battery:** exclude BydShare from battery saver / battery optimisation in system settings so Android does not kill the service.
+- [ ] **Battery:** in the **Readiness** card tap **Fix** on "Do not stop the app in the background" and allow the exemption from battery optimisation. **Xiaomi / Redmi / POCO (HyperOS / MIUI):** tap **Open** on "Protection from cleaning", enable **Autostart**, set battery to **No restrictions**, and **lock the app** in the recents list (long-press its card, then Lock).
 
 **On the car screen (native app)**
 
@@ -258,6 +258,8 @@ The phone generates its own **self-signed security certificate**, so the browser
 | **Only "share one app" is offered** | Recent Android versions suggest sharing a single app | Pick **entire screen** in the capture prompt; BydShare requests it by default on Android 14+ |
 | **A DRM app is black** | System restriction to protect content | No fix: this is intended by the protected app |
 | **No "tap to start" notification** | Notification permission denied (Android 13+); battery optimisation | Tap **Enable notifications** in the phone app; exclude BydShare from battery optimisation. Or start casting from the button or the Quick Settings tile |
+| **The app stops when I clear recent apps** (Xiaomi / HyperOS "OneKeyClean") | The system cleaner kills the app and its service | Lock BydShare in the recents list, enable Autostart and set battery to "No restrictions" (the buttons in the **Readiness** card open the right pages) |
+| **The address does not open from my computer (timeout)** | The address you typed is not reachable from that computer's network | Addresses are labelled in the **Connection** card: "Phone hotspot (for the car)" only works for devices joined to the hotspot, "Wi-Fi network" for devices on the same Wi-Fi. Open the address from a device on the same network |
 | **The car kills the app / it does not start at boot** | DiLink background restrictions | Add BydShare Screen to the autostart/whitelist, enable "Allow auto start at boot", or open it manually |
 | **Certificate warning on web** | Self-signed certificate (expected) | See [section 9](#certificate-warning-https-accept-it-once), or use http |
 | **Picture cropped or letterboxed** | Different aspect ratios | Change **Display mode** (Fit / Fill / Stretch) in Settings. Enable "Force landscape" on the phone |

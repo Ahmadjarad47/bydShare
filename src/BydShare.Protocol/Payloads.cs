@@ -19,7 +19,8 @@ public sealed record HelloPayload(
     int ScreenHeight,
     int DensityDpi,
     IReadOnlyList<string> SupportedCodecs,
-    bool WantsAudio)
+    bool WantsAudio,
+    bool Takeover = false)
 {
     public byte[] Serialize()
     {
@@ -27,6 +28,9 @@ public sealed record HelloPayload(
         w.Int(ProtocolVersion).Int(ScreenWidth).Int(ScreenHeight).Int(DensityDpi).Bool(WantsAudio);
         w.Byte(checked((byte)SupportedCodecs.Count));
         foreach (var c in SupportedCodecs) w.String(c);
+        // Optional trailing flag (added after protocol 2 shipped): written only when set, so a plain Hello stays
+        // byte-identical to the old one, and old phones ignore the extra byte.
+        if (Takeover) w.Bool(true);
         return w.ToArray();
     }
 
@@ -38,7 +42,8 @@ public sealed record HelloPayload(
         int n = r.Byte();
         var codecs = new List<string>(n);
         for (int i = 0; i < n; i++) codecs.Add(r.String());
-        return new HelloPayload(version, width, height, dpi, codecs, audio);
+        bool takeover = r.Remaining > 0 && r.Bool();
+        return new HelloPayload(version, width, height, dpi, codecs, audio, takeover);
     }
 }
 
@@ -171,6 +176,8 @@ internal ref struct PayloadReader(ReadOnlySpan<byte> data)
 {
     private readonly ReadOnlySpan<byte> _data = data;
     private int _pos = 0;
+
+    public readonly int Remaining => _data.Length - _pos;
 
     private ReadOnlySpan<byte> Take(int n)
     {

@@ -13,6 +13,7 @@
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
 	<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
+	<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 	<!-- Package visibility for the receiver app dock (keep in sync with AppCatalog in BydShare.Core). -->
 	<queries>
 		<package android:name="com.google.android.apps.maps" />

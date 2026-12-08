@@ -26,6 +26,8 @@ export interface HelloPayload {
   densityDpi: number;
   codecs: string[];
   wantsAudio: boolean;
+  /** Ask the phone to replace the session another receiver currently owns (optional trailing byte). */
+  takeover?: boolean;
 }
 
 export interface ConfigPayload {
@@ -103,6 +105,10 @@ class ByteReader {
     return at;
   }
 
+  remaining(): number {
+    return this.data.length - this.pos;
+  }
+
   byte(): number {
     return this.data[this.take(1)];
   }
@@ -142,6 +148,7 @@ export function encodeHello(h: HelloPayload): Uint8Array {
     .byte(h.wantsAudio ? 1 : 0)
     .byte(h.codecs.length);
   h.codecs.forEach((c) => w.string(c));
+  if (h.takeover) w.byte(1); // optional trailing flag, only written when set (matches C#)
   return w.done();
 }
 
@@ -155,7 +162,8 @@ export function decodeHello(data: Uint8Array): HelloPayload {
   const count = r.byte();
   const codecs: string[] = [];
   for (let i = 0; i < count; i++) codecs.push(r.string());
-  return { protocolVersion, screenWidth, screenHeight, densityDpi, codecs, wantsAudio };
+  const takeover = r.remaining() > 0 && r.byte() !== 0;
+  return { protocolVersion, screenWidth, screenHeight, densityDpi, codecs, wantsAudio, takeover };
 }
 
 export function encodeConfig(c: ConfigPayload): Uint8Array {

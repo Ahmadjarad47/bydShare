@@ -135,7 +135,7 @@ These are **design goals, not measured results** (no real-device benchmarks yet)
 | Suite | Tests | Run |
 |---|---|---|
 | Protocol (xUnit) | 59 | `dotnet test tests/BydShare.Protocol.Tests` |
-| Core (xUnit) | 236 | `dotnet test tests/BydShare.Core.Tests` |
+| Core (xUnit) | 280 | `dotnet test tests/BydShare.Core.Tests` |
 | Web (Vitest) | 266 | `cd web && npx ng test --watch=false` |
 
 Android-specific code (services, codecs, accessibility) is not covered by automated tests yet.

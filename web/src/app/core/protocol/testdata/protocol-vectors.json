@@ -32,6 +32,22 @@
       "payloadHex": "0000000200000500000002d0000000a0000109766964656f2f617663"
     },
     {
+      "name": "hello-takeover",
+      "kind": "hello",
+      "value": {
+        "protocolVersion": 2,
+        "screenWidth": 1280,
+        "screenHeight": 720,
+        "densityDpi": 160,
+        "codecs": [
+          "video/avc"
+        ],
+        "wantsAudio": false,
+        "takeover": true
+      },
+      "payloadHex": "0000000200000500000002d0000000a0000109766964656f2f61766301"
+    },
+    {
       "name": "config-hevc",
       "kind": "config",
       "value": {
@@ -106,7 +122,7 @@
       "name": "text-arabic-emoji",
       "kind": "text",
       "value": {
-        "text": "مرحبا \uD83D\uDE97"
+        "text": "مرحبا 🚗"
       },
       "payloadHex": "0000000fd985d8b1d8add8a8d8a720f09f9a97"
     },
@@ -186,6 +202,14 @@
       "ptsUs": 9007199254740991,
       "payloadHex": "0102",
       "packetHex": "040000000002001fffffffffffff0102"
+    },
+    {
+      "name": "busy",
+      "type": 14,
+      "flags": 0,
+      "ptsUs": 0,
+      "payloadHex": "",
+      "packetHex": "0e00000000000000000000000000"
     }
   ]
 }

@@ -19,6 +19,8 @@ export enum PacketType {
   LaunchApp = 11,
   AppList = 12,
   Text = 13,
+  /** Phone to receiver: another receiver owns the session, this connection is refused (no payload). */
+  Busy = 14,
 }
 
 export const PacketFlags = {

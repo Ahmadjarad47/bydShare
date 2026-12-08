@@ -32,6 +32,50 @@ public sealed class AndroidCastController : ICastController
         context.StartActivity(intent);
     }
 
+    public bool IgnoringBatteryOptimizations
+    {
+        get
+        {
+            var context = Android.App.Application.Context;
+            var power = (Android.OS.PowerManager)context.GetSystemService(Context.PowerService)!;
+            return power.IsIgnoringBatteryOptimizations(context.PackageName);
+        }
+    }
+
+    public void RequestIgnoreBatteryOptimizations()
+    {
+        var context = Android.App.Application.Context;
+        try
+        {
+            var intent = new Intent(Settings.ActionRequestIgnoreBatteryOptimizations, Android.Net.Uri.Parse("package:" + context.PackageName))
+                .AddFlags(ActivityFlags.NewTask);
+            context.StartActivity(intent);
+        }
+        catch (Exception ex)
+        {
+            BydLog.W($"Battery exemption request failed: {ex.Message}");
+            context.StartActivity(new Intent(Settings.ActionIgnoreBatteryOptimizationSettings).AddFlags(ActivityFlags.NewTask));
+        }
+    }
+
+    public bool NeedsKeepAliveGuide => BydShare.Core.Branding.OemPolicy.NeedsKeepAliveGuide(Android.OS.Build.Manufacturer);
+
+    public void OpenAutostartSettings()
+    {
+        var context = Android.App.Application.Context;
+        try
+        {
+            var autostart = new Intent()
+                .SetComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
+                .AddFlags(ActivityFlags.NewTask);
+            context.StartActivity(autostart);
+        }
+        catch (Exception)
+        {
+            OpenAppInfo(); // not a MIUI/HyperOS page on this device: fall back to the app's info page
+        }
+    }
+
     public bool IsAccessibilityEnabled => AccessibilityStatus.IsEnabled(Android.App.Application.Context);
 
     public void OpenAccessibilitySettings()

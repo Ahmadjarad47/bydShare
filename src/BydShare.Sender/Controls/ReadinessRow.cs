@@ -5,7 +5,12 @@ namespace BydShare.Sender.Controls;
 /// <summary>One line of the readiness checklist: icon, title, state text, and a fix button when something is missing.</summary>
 public sealed class ReadinessRow : Grid
 {
-    private readonly IconView _stateIcon = new() { WidthRequest = 20, HeightRequest = 20, VerticalOptions = LayoutOptions.Center };
+    private readonly IconView _stateIcon = new() { WidthRequest = 18, HeightRequest = 18, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+    private readonly Border _badge = new()
+    {
+        WidthRequest = 32, HeightRequest = 32, StrokeThickness = 0, VerticalOptions = LayoutOptions.Center,
+        StrokeShape = new RoundRectangle { CornerRadius = 16 },
+    };
     private readonly Label _title = new() { FontFamily = "PlexSemi", FontSize = 15, LineBreakMode = LineBreakMode.WordWrap };
     private readonly Label _detail = new() { FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
     private readonly Button _fix = new()
@@ -33,19 +38,36 @@ public sealed class ReadinessRow : Grid
         _fix.Clicked += (_, e) => FixClicked?.Invoke(this, e);
 
         var text = new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center, Children = { _title, _detail } };
-        var trailing = new HorizontalStackLayout { Spacing = 10, VerticalOptions = LayoutOptions.Center, Children = { _stateIcon, _fix } };
+        _badge.Content = _stateIcon;
+        var trailing = new HorizontalStackLayout { Spacing = 10, VerticalOptions = LayoutOptions.Center, Children = { _badge, _fix } };
 
         Children.Add(icon); SetColumn((BindableObject)icon, 0);
         Children.Add(text); SetColumn((BindableObject)text, 1);
         Children.Add(trailing); SetColumn((BindableObject)trailing, 2);
     }
 
-    /// <summary>Shows a green check (ok) or an amber alert with a fix button.</summary>
+    /// <summary>For things the app cannot verify (e.g. vendor "autostart"): neutral badge, a hint and an action button.</summary>
+    public void SetNeutral(string detail, string buttonText)
+    {
+        _detail.Text = detail;
+        ShowBadge("alert", "Surface2", "TextMuted");
+        _fix.Text = buttonText;
+        _fix.IsVisible = true;
+    }
+
+    /// <summary>Green check in a circle when OK; amber warning in a circle plus a fix button when not.</summary>
     public void SetState(bool ok, string okText, string fixText)
     {
         _detail.Text = ok ? okText : fixText;
-        _stateIcon.Glyph = ok ? "check" : "alert";
-        _stateIcon.SetDynamicResource(IconView.TintProperty, ok ? "Success" : "Warning");
+        if (ok) ShowBadge("check", "SuccessSoft", "Success");
+        else ShowBadge("alert", "WarningSoft", "Warning");
         _fix.IsVisible = !ok;
+    }
+
+    private void ShowBadge(string glyph, string backgroundKey, string tintKey)
+    {
+        _stateIcon.Glyph = glyph;
+        _stateIcon.SetDynamicResource(IconView.TintProperty, tintKey);
+        _badge.SetDynamicResource(VisualElement.BackgroundColorProperty, backgroundKey);
     }
 }

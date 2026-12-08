@@ -15,6 +15,9 @@ public enum PacketType : byte
     LaunchApp = 11,
     AppList = 12,
     Text = 13,
+
+    /// <summary>Phone to receiver: another receiver owns the session, so this connection is refused (no payload).</summary>
+    Busy = 14,
 }
 
 [Flags]

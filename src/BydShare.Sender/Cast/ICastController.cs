@@ -20,6 +20,16 @@ public interface ICastController
     bool NotificationsEnabled { get; }
     void OpenNotificationSettings();
 
+    /// <summary>The app is exempt from battery optimisation (the system will not suspend it in the background).</summary>
+    bool IgnoringBatteryOptimizations { get; }
+    void RequestIgnoreBatteryOptimizations();
+
+    /// <summary>Xiaomi / Redmi / POCO (HyperOS, MIUI) kill background apps aggressively and need extra steps.</summary>
+    bool NeedsKeepAliveGuide { get; }
+
+    /// <summary>Opens the vendor's autostart page when it exists, otherwise the app's info page.</summary>
+    void OpenAutostartSettings();
+
     bool IsAccessibilityEnabled { get; }
     void OpenAccessibilitySettings();
 

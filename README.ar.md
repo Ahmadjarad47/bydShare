@@ -135,7 +135,7 @@ build.ps1                اختبارات + بناء + توقيع + تجميع
 | المجموعة | العدد | التشغيل |
 |---|---|---|
 | Protocol (xUnit) | 59 | `dotnet test tests/BydShare.Protocol.Tests` |
-| Core (xUnit) | 236 | `dotnet test tests/BydShare.Core.Tests` |
+| Core (xUnit) | 280 | `dotnet test tests/BydShare.Core.Tests` |
 | الويب (Vitest) | 248 | `cd web && npx ng test --watch=false` |
 
 كود أندرويد الخاص (الخدمات، المرمّزات، إمكانية الوصول) غير مغطّى باختبارات آلية بعد.

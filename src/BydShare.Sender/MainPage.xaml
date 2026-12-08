@@ -50,6 +50,7 @@
                         <Label Text="الاتصال" Style="{StaticResource Heading}" FontSize="16" VerticalOptions="Center" />
                     </HorizontalStackLayout>
                     <VerticalStackLayout x:Name="ConnectionRows" Spacing="4" />
+                    <Label Text="افتح العنوان من جهاز متصل على نفس الشبكة." Style="{StaticResource Muted}" />
                     <Label Text="للحصول على أفضل أداء استخدم https وقبل التحذير مرة واحدة" Style="{StaticResource Muted}" />
                 </VerticalStackLayout>
             </Border>
@@ -78,7 +79,16 @@
                         </Grid.GestureRecognizers>
                         <c:IconView Glyph="settings" Tint="{DynamicResource Primary}" VerticalOptions="Center" />
                         <Label Grid.Column="1" Text="الإعدادات" Style="{StaticResource Heading}" FontSize="16" VerticalOptions="Center" />
-                        <c:IconView x:Name="SettingsChevron" Grid.Column="2" Glyph="chevron-down" Tint="{DynamicResource TextMuted}" VerticalOptions="Center" />
+                        <HorizontalStackLayout Grid.Column="2" Spacing="8" VerticalOptions="Center">
+                            <Label x:Name="SettingsToggleText" Text="عرض" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                            <Border WidthRequest="32" HeightRequest="32" BackgroundColor="{DynamicResource PrimarySoft}" StrokeThickness="0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="16" />
+                                </Border.StrokeShape>
+                                <c:IconView x:Name="SettingsChevron" Glyph="chevron-down" Tint="{DynamicResource Primary}" WidthRequest="18" HeightRequest="18"
+                                            HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                        </HorizontalStackLayout>
                     </Grid>
 
                     <VerticalStackLayout x:Name="SettingsPanel" Spacing="10" IsVisible="False">

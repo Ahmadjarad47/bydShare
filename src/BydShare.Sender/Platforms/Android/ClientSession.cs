@@ -50,7 +50,8 @@ internal sealed class ClientSession
         }
     }
 
-    public async Task RunAsync(PacketReader reader, PacketWriter writer, HelloPayload hello, ProjectionContext projection, bool isWeb, CancellationToken ct)
+    public async Task RunAsync(PacketReader reader, PacketWriter writer, HelloPayload hello, ProjectionContext projection, bool isWeb, CancellationToken ct,
+        Action? onActivity = null)
     {
         BydLog.D($"Hello: {hello.ScreenWidth}x{hello.ScreenHeight}@{hello.DensityDpi} codecs=[{string.Join(",", hello.SupportedCodecs)}] audio={hello.WantsAudio}");
 
@@ -83,7 +84,7 @@ internal sealed class ClientSession
             _screenWatcher.Changed += onScreenChanged;
 
             var sendTask = Task.Run(() => activePipeline.Sender.RunAsync(sessionCts.Token), CancellationToken.None);
-            var readTask = Task.Run(() => ReadLoopAsync(reader, writer, activePipeline, sessionCts.Token), CancellationToken.None);
+            var readTask = Task.Run(() => ReadLoopAsync(reader, writer, activePipeline, onActivity, sessionCts.Token), CancellationToken.None);
             var adaptTask = Task.Run(() => activePipeline.AdaptBitrateAsync(sessionCts.Token), CancellationToken.None);
 
             await Task.WhenAny(sendTask, readTask).ConfigureAwait(false);
@@ -155,8 +156,9 @@ internal sealed class ClientSession
     /// Reads receiver packets. Receivers ping every 2 s, so a receiver that sends nothing for
     /// <see cref="IdleTimeout"/> is gone (e.g. the car was switched off) and the session ends.
     /// </summary>
-    private async Task ReadLoopAsync(PacketReader reader, PacketWriter writer, VideoPipeline pipeline, CancellationToken ct)
+    private async Task ReadLoopAsync(PacketReader reader, PacketWriter writer, VideoPipeline pipeline, Action? onActivity, CancellationToken ct)
     {
+        var pongInFlight = new System.Runtime.CompilerServices.StrongBox<int>();
         var watch = new StalenessTracker(IdleTimeout);
         watch.Touch(Environment.TickCount64);
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -174,6 +176,7 @@ internal sealed class ClientSession
                 using var packet = await reader.ReadAsync(idle.Token).ConfigureAwait(false);
                 if (packet == null) return;
                 watch.Touch(Environment.TickCount64);
+                onActivity?.Invoke(); // any packet is liveness (also what keeps the arbiter from handing the phone to someone else)
 
                 switch (packet.Type)
                 {
@@ -181,8 +184,7 @@ internal sealed class ClientSession
                         pipeline.RequestKeyFrame();
                         break;
                     case PacketType.Ping:
-                        await writer.WriteAsync(PacketType.Pong, PacketFlags.None, packet.PtsUs,
-                            packet.Buffer.AsMemory(0, packet.Length), idle.Token).ConfigureAwait(false);
+                        QueuePong(writer, packet.PtsUs, pongInFlight, idle.Token);
                         break;
                     case PacketType.Touch:
                         Guard("touch", () => _input.OnTouch(TouchPayload.Parse(packet.Payload)));
@@ -208,6 +210,22 @@ internal sealed class ClientSession
         {
             // idle timeout: just end the session
         }
+    }
+
+    /// <summary>
+    /// Answers a ping without blocking the read loop: the writer is shared with the video sender, so a Pong can queue
+    /// behind a large keyframe on a slow TLS link, and awaiting it here would stop reads (and so liveness) meanwhile.
+    /// At most one Pong is outstanding; a ping arriving while one is queued is simply skipped.
+    /// </summary>
+    private static void QueuePong(PacketWriter writer, long ptsUs, System.Runtime.CompilerServices.StrongBox<int> inFlight, CancellationToken ct)
+    {
+        if (Interlocked.CompareExchange(ref inFlight.Value, 1, 0) != 0) return;
+        _ = Task.Run(async () =>
+        {
+            try { await writer.WriteAsync(PacketType.Pong, PacketFlags.None, ptsUs, ReadOnlyMemory<byte>.Empty, ct).ConfigureAwait(false); }
+            catch (Exception) { /* the session is ending */ }
+            finally { Volatile.Write(ref inFlight.Value, 0); }
+        }, CancellationToken.None);
     }
 
     /// <summary>

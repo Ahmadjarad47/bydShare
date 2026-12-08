@@ -1,4 +1,5 @@
 using BydShare.Core;
+using BydShare.Core.Branding;
 using BydShare.Protocol;
 using BydShare.Sender.Cast;
 using BydShare.Sender.Controls;
@@ -24,6 +25,8 @@ public partial class MainPage : ContentPage
     private readonly ReadinessRow _notificationRow = new("bell", "الإشعارات");
     private readonly ReadinessRow _overlayRow = new("layers", "الظهور فوق التطبيقات");
     private readonly ReadinessRow _audioRow = new("volume-up", "إذن الصوت");
+    private readonly ReadinessRow _batteryRow = new("bolt", "عدم إيقاف التطبيق في الخلفية");
+    private readonly ReadinessRow _keepAliveRow = new("layers", "حماية من التنظيف (Xiaomi)");
     private bool _refreshing;
 
     public MainPage(ICastController cast)
@@ -38,7 +41,9 @@ public partial class MainPage : ContentPage
         _notificationRow.FixClicked += (_, _) => _cast.OpenNotificationSettings();
         _overlayRow.FixClicked += (_, _) => _cast.OpenOverlaySettings();
         _audioRow.FixClicked += (_, _) => _cast.RequestAudioPermission();
-        foreach (var row in new[] { _touchRow, _notificationRow, _overlayRow, _audioRow }) ReadinessList.Add(row);
+        _batteryRow.FixClicked += (_, _) => _cast.RequestIgnoreBatteryOptimizations();
+        _keepAliveRow.FixClicked += (_, _) => _cast.OpenAutostartSettings();
+        foreach (var row in new[] { _touchRow, _notificationRow, _overlayRow, _audioRow, _batteryRow, _keepAliveRow }) ReadinessList.Add(row);
 
         Refresh();
     }
@@ -72,6 +77,7 @@ public partial class MainPage : ContentPage
     {
         SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
         SettingsChevron.Glyph = SettingsPanel.IsVisible ? "chevron-up" : "chevron-down";
+        SettingsToggleText.Text = SettingsPanel.IsVisible ? "إخفاء" : "عرض";
     }
 
     private void OnAudioToggled(object? sender, ToggledEventArgs e) { if (!_refreshing) _cast.AudioEnabled = e.Value; }
@@ -140,16 +146,25 @@ public partial class MainPage : ContentPage
         var addresses = _cast.GetLocalAddresses();
         if (addresses.Count == 0)
         {
-            ConnectionRows.Add(new Label { Text = "لا يوجد اتصال شبكة — فعّل الهوتسبوت", Style = (Style)Resources["Muted"] });
+            ConnectionRows.Add(new Label { Text = "لا يوجد اتصال شبكة — فعّل الهوتسبوت", Style = AppResources.Style("Muted") });
             return;
         }
 
-        foreach (var entry in addresses)
+        var labeled = NetworkLabels.Describe(addresses.Select(NetworkLabels.ParseEntry).OfType<(string, string)>());
+        if (labeled.Count == 0)
         {
-            var ip = entry[(entry.LastIndexOf(' ') + 1)..];
-            ConnectionRows.Add(CopyRow("عنوان الجوال", $"{ip}:{ProtocolConstants.DefaultPort}"));
-            ConnectionRows.Add(CopyRow("نسخة الويب (https)", $"https://{ip}:{ProtocolConstants.WebSecurePort}"));
-            ConnectionRows.Add(CopyRow("نسخة الويب (http)", $"http://{ip}:{ProtocolConstants.WebPort}"));
+            ConnectionRows.Add(new Label { Text = "لا يوجد اتصال شبكة — فعّل الهوتسبوت", Style = AppResources.Style("Muted") });
+            return;
+        }
+
+        foreach (var address in labeled)
+        {
+            var heading = new Label { Text = address.Label, FontFamily = "PlexSemi", FontSize = 14, Margin = new Thickness(0, 8, 0, 0) };
+            heading.SetDynamicResource(Label.TextColorProperty, "Primary");
+            ConnectionRows.Add(heading);
+            ConnectionRows.Add(CopyRow("عنوان الجوال", $"{address.Ip}:{ProtocolConstants.DefaultPort}"));
+            ConnectionRows.Add(CopyRow("نسخة الويب (https)", $"https://{address.Ip}:{ProtocolConstants.WebSecurePort}"));
+            ConnectionRows.Add(CopyRow("نسخة الويب (http)", $"http://{address.Ip}:{ProtocolConstants.WebPort}"));
         }
     }
 
@@ -159,6 +174,11 @@ public partial class MainPage : ContentPage
         _notificationRow.SetState(_cast.NotificationsEnabled, "مفعّلة — يظهر إشعار البدء", "متوقفة — لن يظهر «اضغط لبدء البث»");
         _overlayRow.SetState(_cast.CanDrawOverlays, "مفعّل", "مطلوب للوضع الأفقي وفتح التطبيقات");
         _audioRow.SetState(_cast.AudioPermissionGranted, "ممنوح — الصوت على الشاشة جاهز", "اسمح بالتسجيل لنقل الصوت");
+
+        _batteryRow.SetState(_cast.IgnoringBatteryOptimizations, "بلا قيود — لن يُوقف النظام التطبيق", "اسمح بالعمل في الخلفية دون قيود البطارية");
+        _keepAliveRow.IsVisible = _cast.NeedsKeepAliveGuide;
+        if (_cast.NeedsKeepAliveGuide)
+            _keepAliveRow.SetNeutral("قفل التطبيق بقائمة التطبيقات الأخيرة + التشغيل التلقائي + البطارية: بلا قيود", "فتح");
 
         bool touchOk = _cast.IsAccessibilityEnabled;
         RestrictedHint.IsVisible = !touchOk;
@@ -187,7 +207,7 @@ public partial class MainPage : ContentPage
         };
         button.GestureRecognizers.Add(tap);
 
-        var title = new Label { Text = label, Style = (Style)Resources["Muted"] };
+        var title = new Label { Text = label, Style = AppResources.Style("Muted") };
         var text = new Label { Text = value, FontFamily = "PlexSemi", FontSize = 15, FlowDirection = FlowDirection.LeftToRight, HorizontalTextAlignment = TextAlignment.Start };
         var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 8 };
         grid.Add(new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center, Children = { title, text } }, 0);

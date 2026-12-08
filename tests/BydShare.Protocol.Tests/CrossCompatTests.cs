@@ -36,9 +36,11 @@ public class CrossCompatTests
                 var codecs = value.GetProperty("codecs").EnumerateArray().Select(c => c.GetString()!).ToList();
                 var hello = new HelloPayload(value.GetProperty("protocolVersion").GetInt32(), value.GetProperty("screenWidth").GetInt32(),
                     value.GetProperty("screenHeight").GetInt32(), value.GetProperty("densityDpi").GetInt32(), codecs,
-                    value.GetProperty("wantsAudio").GetBoolean());
+                    value.GetProperty("wantsAudio").GetBoolean(),
+                    value.TryGetProperty("takeover", out var t) && t.GetBoolean());
                 Assert.Equal(expectedHex, Hex(hello.Serialize()));
                 Assert.Equal(codecs, HelloPayload.Parse(bytes).SupportedCodecs);
+                Assert.Equal(hello.Takeover, HelloPayload.Parse(bytes).Takeover);
                 break;
             }
             case "config":
