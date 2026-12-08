@@ -48,11 +48,13 @@ export class PacketSocket {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private connectTimer: ReturnType<typeof setTimeout> | undefined;
   private running = false;
+  private retryOverrideMs: number | null = null;
 
   connect(url: string): void {
     this.disconnect();
     this.url = url;
     this.running = true;
+    this.retryOverrideMs = null;
     this.backoff.reset();
     this.failures.set(0);
     this.open();
@@ -73,6 +75,11 @@ export class PacketSocket {
       }
     }
     this.state.set('idle');
+  }
+
+  /** The next reconnect waits this long instead of the backoff (e.g. the phone said it is busy: knock slowly). */
+  retryAfter(ms: number): void {
+    this.retryOverrideMs = ms;
   }
 
   /** Retry right now instead of waiting out the backoff (e.g. the user tapped retry, or the network came back). */
@@ -168,6 +175,8 @@ export class PacketSocket {
 
   private scheduleRetry(): void {
     this.state.set('waiting');
-    this.retryTimer = setTimeout(() => this.open(), this.backoff.next());
+    const delay = this.retryOverrideMs ?? this.backoff.next();
+    this.retryOverrideMs = null;
+    this.retryTimer = setTimeout(() => this.open(), delay);
   }
 }

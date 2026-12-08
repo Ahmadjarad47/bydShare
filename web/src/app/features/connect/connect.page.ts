@@ -25,6 +25,9 @@ import { SettingsDialog } from '../dialogs/settings.dialog';
       @if (status().canRetry) {
         <button class="btn btn--hero big retry" (click)="session.retryNow()">أعد المحاولة</button>
       }
+      @if (status().canTakeOver) {
+        <button class="btn btn--hero big takeover" (click)="session.takeOver()">اعرض هنا</button>
+      }
       @if (status().tone !== 'error') {
         <ol class="steps">
           <li><app-icon name="wifi" [size]="26" /><span>فعّل هوتسبوت الجوال</span></li>

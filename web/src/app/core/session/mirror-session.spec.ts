@@ -11,6 +11,7 @@ import { SettingsService } from '../settings/settings.service';
 import { VideoPipeline } from '../video/video-pipeline';
 import { fakeAudioPlayer, fakeVideoPipeline, FakeSocket, parseSent, socketFactory } from '../../testing/fakes';
 import { MirrorSession } from './mirror-session';
+import { TAB_CHANNEL_FACTORY } from './tab-lock';
 
 describe('MirrorSession', () => {
   let factory: ReturnType<typeof socketFactory>;
@@ -38,6 +39,7 @@ describe('MirrorSession', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SOCKET_FACTORY, useValue: factory.create },
+        { provide: TAB_CHANNEL_FACTORY, useValue: () => null },
         { provide: VideoPipeline, useValue: video },
         { provide: AudioPlayer, useValue: audio },
         MemorySettings,

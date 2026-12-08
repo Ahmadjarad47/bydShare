@@ -12,6 +12,8 @@ export interface StatusView {
   tone: StatusTone;
   /** Offer the single "try again" action. */
   canRetry: boolean;
+  /** Offer "اعرض هنا": take the phone over from another receiver / another window. */
+  canTakeOver?: boolean;
 }
 
 export interface StatusInput {
@@ -22,6 +24,10 @@ export interface StatusInput {
   configured: boolean;
   /** The browser can decode video at all. */
   supported: boolean;
+  /** The phone refused us: it is mirroring to another screen. */
+  busy?: boolean;
+  /** Another tab of this browser owns the connection. */
+  otherTab?: boolean;
 }
 
 /** Failures after which we stop saying "just wait" and start giving hints. */
@@ -40,6 +46,26 @@ export function describeStatus(s: StatusInput): StatusView {
     };
   }
   if (s.configured) return { headline: '', detail: '', busy: false, tone: 'ok', canRetry: false };
+  if (s.otherTab) {
+    return {
+      headline: 'مفتوح في نافذة أخرى',
+      detail: 'هذه النافذة لا تتصل حتى لا تتعارض مع الأخرى',
+      busy: false,
+      tone: 'info',
+      canRetry: false,
+      canTakeOver: true,
+    };
+  }
+  if (s.busy) {
+    return {
+      headline: 'الجوال يعرض على شاشة أخرى',
+      detail: 'يعيد المحاولة تلقائياً، أو اضغط لعرض الشاشة هنا',
+      busy: false,
+      tone: 'warn',
+      canRetry: false,
+      canTakeOver: true,
+    };
+  }
 
   const hint = s.failures >= HINT_AFTER_FAILURES;
   switch (s.link) {

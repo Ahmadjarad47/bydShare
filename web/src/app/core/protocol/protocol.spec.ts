@@ -120,7 +120,18 @@ describe('packet framing', () => {
 describe('payload codecs: edge cases', () => {
   it('hello with no codecs', () => {
     const h = { protocolVersion: 2, screenWidth: 1, screenHeight: 2, densityDpi: 3, codecs: [], wantsAudio: false };
-    expect(decodeHello(encodeHello(h))).toEqual(h);
+    expect(decodeHello(encodeHello(h))).toEqual({ ...h, takeover: false });
+  });
+
+  it('hello takeover flag: optional trailing byte; a plain Hello stays old-format and decodes as no takeover', () => {
+    const base = { protocolVersion: 2, screenWidth: 1, screenHeight: 2, densityDpi: 3, codecs: ['video/avc'], wantsAudio: true };
+    const plain = encodeHello(base);
+    const withFlag = encodeHello({ ...base, takeover: true });
+    expect(withFlag.length).toBe(plain.length + 1);
+    expect(Array.from(withFlag.subarray(0, plain.length))).toEqual(Array.from(plain));
+    expect(decodeHello(plain).takeover).toBe(false);
+    expect(decodeHello(withFlag).takeover).toBe(true);
+    expect(PacketType.Busy).toBe(14);
   });
 
   it('truncated payloads throw ProtocolError', () => {

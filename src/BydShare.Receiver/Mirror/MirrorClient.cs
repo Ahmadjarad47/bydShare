@@ -7,7 +7,8 @@ using BydShare.Receiver.Controls;
 
 namespace BydShare.Receiver.Mirror;
 
-public enum ConnectionState { Idle, Connecting, Streaming, Reconnecting }
+/// <summary>Busy: the phone is already mirroring to another screen; the user can tap to take over.</summary>
+public enum ConnectionState { Idle, Connecting, Streaming, Reconnecting, Busy }
 
 public readonly record struct MirrorStats(
     int RttMs, double Fps, int BitrateKbps, long DroppedFrames, int Width, int Height, string Codec, int AudioBufferMs, double DecodeMs);
@@ -21,6 +22,9 @@ public sealed class MirrorClient : IDisposable
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(6);
+
+    /// <summary>While the phone is busy with another screen, knock slowly (it would only answer Busy again).</summary>
+    private static readonly TimeSpan BusyRetry = TimeSpan.FromSeconds(5);
 
     private readonly ISurfaceHost _surfaceHost;
     private readonly Func<ScreenInfo> _screen;
@@ -37,6 +41,9 @@ public sealed class MirrorClient : IDisposable
     private readonly KeyFrameGate _keyGate = new();
     private readonly StalenessTracker _silence = new(SilenceLimit);
     private int _rttMs = -1;
+    private int _takeover;
+    private volatile bool _busySeen;
+    private volatile bool _busyShown; // the Busy screen is up: do not flicker it back to "connecting" on every slow retry
     private TaskCompletionSource _wake = NewWake();
     private StatsCalculator _stats = new();
     private long _bytesReceived;
@@ -57,6 +64,15 @@ public sealed class MirrorClient : IDisposable
         _surfaceHost.SurfaceChanged += OnSurfaceChanged;
     }
 
+    /// <summary>The user chose to show here: the next Hello asks the phone to replace the receiver it is serving, and we reconnect now.</summary>
+    public void RequestTakeover()
+    {
+        Volatile.Write(ref _takeover, 1);
+        _busyShown = false;
+        SetState(ConnectionState.Connecting, "جارٍ الاتصال بالجوال…");
+        WakeUp();
+    }
+
     /// <summary>Cuts the current reconnect wait short (e.g. a Wi-Fi network just became available).</summary>
     public void WakeUp() => _wake.TrySetResult();
 
@@ -75,16 +91,18 @@ public sealed class MirrorClient : IDisposable
         while (!ct.IsCancellationRequested)
         {
             bool streamed = false;
+            _busySeen = false;
             try
             {
-                SetState(ConnectionState.Connecting, "جارٍ البحث عن الجوال…");
+                if (!_busyShown) SetState(ConnectionState.Connecting, "جارٍ البحث عن الجوال…");
                 var targets = await provider.GetTargetsAsync(attempt, ct).ConfigureAwait(false);
                 foreach (var target in targets)
                 {
                     ct.ThrowIfCancellationRequested();
-                    SetState(ConnectionState.Connecting, $"جارٍ الاتصال بـ {target}…");
+                    if (!_busyShown) SetState(ConnectionState.Connecting, $"جارٍ الاتصال بـ {target}…");
                     streamed = await TryConnectAsync(target, ct).ConfigureAwait(false);
                     if (streamed) { provider.OnConnected(target); break; }
+                    if (_busySeen) break; // the phone answered: no point trying other addresses
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
@@ -97,6 +115,13 @@ public sealed class MirrorClient : IDisposable
             if (streamed) { _backoff.Reset(); attempt = 0; }
             else attempt++;
 
+            if (!_busySeen) _busyShown = false;
+            if (_busySeen)
+            {
+                // Busy is not a failure: keep the "showing elsewhere" screen (with its takeover button) and retry slowly.
+                if (!await WaitBeforeRetryAsync(BusyRetry, ct).ConfigureAwait(false)) break;
+                continue;
+            }
             SetState(ConnectionState.Reconnecting, "بانتظار الجوال…");
             if (!await WaitBeforeRetryAsync(_backoff.Next(), ct).ConfigureAwait(false)) break;
         }
@@ -149,9 +174,9 @@ public sealed class MirrorClient : IDisposable
         // The Hello size is the box the phone fits its picture into (see ResolutionPolicy), not just our screen.
         var (boxWidth, boxHeight) = ResolutionPolicy.TargetBox(ReceiverSettings.Resolution, screen.Width, screen.Height);
         var hello = new HelloPayload(ProtocolConstants.ProtocolVersion, boxWidth, boxHeight, screen.DensityDpi,
-            _codecs, ReceiverSettings.AudioEnabled);
+            _codecs, ReceiverSettings.AudioEnabled, Takeover: Interlocked.Exchange(ref _takeover, 0) == 1);
         await writer.WriteAsync(PacketType.Hello, hello.Serialize(), ct).ConfigureAwait(false);
-        SetState(ConnectionState.Connecting, "بانتظار موافقة الجوال — اضغط الإشعار على الجوال");
+        if (!_busyShown) SetState(ConnectionState.Connecting, "بانتظار موافقة الجوال — اضغط الإشعار على الجوال");
 
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var pingTask = Task.Run(() => PingLoopAsync(writer, sessionCts.Token), CancellationToken.None);
@@ -221,6 +246,11 @@ public sealed class MirrorClient : IDisposable
             case PacketType.Pong:
                 Volatile.Write(ref _rttMs, (int)Math.Max(0, (NowUs() - packet.PtsUs) / 1000));
                 return true;
+            case PacketType.Busy:
+                _busySeen = true;
+                _busyShown = true;
+                SetState(ConnectionState.Busy, "الجوال يعرض على شاشة أخرى");
+                return false;
             case PacketType.Bye:
                 return false;
             default:
@@ -255,6 +285,7 @@ public sealed class MirrorClient : IDisposable
             if (_surfaceHost.Surface is { IsValid: true } surface) TryCreateDecoder(surface);
         }
         VideoSizeChanged?.Invoke(config.Width, config.Height);
+        _busyShown = false;
         SetState(ConnectionState.Streaming, "متصل");
     }
 

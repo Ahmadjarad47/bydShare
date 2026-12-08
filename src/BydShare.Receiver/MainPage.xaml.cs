@@ -103,6 +103,8 @@ public partial class MainPage : ContentPage
         _ = RestartAsync(new FixedTargetProvider(endpoint.Value));
     }
 
+    private void OnTakeoverClicked(object? sender, EventArgs e) => _client.RequestTakeover();
+
     private void OnAutoClicked(object? sender, EventArgs e) => StartAuto();
 
     private void OnAdvancedClicked(object? sender, EventArgs e) => SettingsScrim.IsVisible = true;
@@ -141,6 +143,8 @@ public partial class MainPage : ContentPage
     private void OnState(ConnectionState state, string message)
     {
         StatusLabel.Text = message;
+        TakeoverButton.IsVisible = state == ConnectionState.Busy;
+        PulseDots.IsVisible = state != ConnectionState.Busy;
         bool streaming = state == ConnectionState.Streaming;
         Overlay.IsVisible = !streaming;
         EdgeStrip.IsVisible = streaming;

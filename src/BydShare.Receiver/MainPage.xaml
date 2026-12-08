@@ -19,6 +19,10 @@
                     <Label x:Name="StatusLabel" Text="بانتظار الجوال…" Style="{StaticResource Heading}" FontSize="26"
                            TextColor="{DynamicResource HeroAccent}" HorizontalTextAlignment="Center" />
 
+                    <!-- the phone is mirroring to another screen: offer to take over -->
+                    <Button x:Name="TakeoverButton" IsVisible="False" Text="اعرض هنا" Style="{StaticResource PrimaryButton}"
+                            WidthRequest="220" HorizontalOptions="Center" Clicked="OnTakeoverClicked" />
+
                     <!-- subtle connecting indicator -->
                     <HorizontalStackLayout x:Name="PulseDots" Spacing="10" HorizontalOptions="Center">
                         <Border x:Name="Dot1" WidthRequest="12" HeightRequest="12" BackgroundColor="{DynamicResource HeroAccent}" StrokeThickness="0">

@@ -88,6 +88,23 @@ describe('describeStatus', () => {
     expect(describeStatus({ ...base, link: 'waiting', failures: 0 }).headline).toBe('بانتظار الجوال…');
   });
 
+  it('busy: says the phone shows elsewhere and offers takeover, not retry', () => {
+    const s = describeStatus({ ...base, link: 'waiting', failures: 5, busy: true });
+    expect(s.headline).toBe('الجوال يعرض على شاشة أخرى');
+    expect(s.canTakeOver).toBe(true);
+    expect(s.canRetry).toBe(false);
+  });
+
+  it('other tab: says it is open in another window and offers takeover', () => {
+    const s = describeStatus({ ...base, link: 'idle', otherTab: true });
+    expect(s.headline).toBe('مفتوح في نافذة أخرى');
+    expect(s.canTakeOver).toBe(true);
+  });
+
+  it('streaming wins over busy / other-tab leftovers', () => {
+    expect(describeStatus({ ...base, link: 'open', configured: true, busy: true, otherTab: true }).headline).toBe('');
+  });
+
   it('configured: nothing to say', () => {
     const s = describeStatus({ ...base, link: 'open', configured: true });
     expect(s.headline).toBe('');

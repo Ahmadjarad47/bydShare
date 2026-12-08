@@ -89,6 +89,20 @@ describe('PacketSocket', () => {
     expect(factory.sockets.length).toBe(3);
   });
 
+  it('retryAfter() overrides the next backoff once (busy phone: knock slowly), then backoff resumes', () => {
+    socket.connect('ws://phone/ws');
+    factory.sockets[0].open();
+    socket.retryAfter(5000);
+    factory.sockets[0].remoteClose();
+    vi.advanceTimersByTime(4999);
+    expect(factory.sockets).toHaveLength(1);
+    vi.advanceTimersByTime(2);
+    expect(factory.sockets).toHaveLength(2);
+    factory.sockets[1].remoteClose(); // plain failure: normal 500 ms backoff again
+    vi.advanceTimersByTime(501);
+    expect(factory.sockets).toHaveLength(3);
+  });
+
   it('wake() skips the current wait', () => {
     socket.connect('ws://phone/ws');
     factory.sockets[0].remoteClose();

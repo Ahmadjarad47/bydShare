@@ -14,11 +14,16 @@ import { EMPTY_STATS, SessionStats, StatsCalculator } from '../stats/stats-calcu
 import { RendererKind, VideoPipeline, videoSupported } from '../video/video-pipeline';
 import { targetBox } from './resolution';
 import { describeStatus } from './status';
+import { LockState, TAB_CHANNEL_FACTORY, TabLock } from './tab-lock';
 
 const PING_EVERY_TICKS = 2;
 const TICK_MS = 1000;
 /** The phone answers our pings; this much silence means the link is dead (phone or hotspot switched off). */
 export const SILENCE_LIMIT_MS = 6000;
+/** While the phone is busy with another screen, knock only this often. */
+export const BUSY_RETRY_MS = 5000;
+/** A tab hidden this long pauses (disconnects and frees the phone); becoming visible reconnects cleanly. */
+export const HIDDEN_PAUSE_MS = 10_000;
 
 /**
  * One streaming session with the phone: connects (by default to the host that served this page), says Hello,
@@ -31,6 +36,7 @@ export class MirrorSession {
   private readonly audio = inject(AudioPlayer);
   private readonly settings = inject(SettingsService);
   private readonly document = inject(DOCUMENT);
+  private readonly tabChannel = inject(TAB_CHANNEL_FACTORY);
 
   private readonly stats$ = new StatsCalculator();
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -38,6 +44,13 @@ export class MirrorSession {
   private bytes = 0;
   private rttMs = -1;
   private readonly silence = new StalenessTracker(SILENCE_LIMIT_MS);
+  private lock: TabLock | null = null;
+  private running = false;
+  private paused = false;
+  private takeoverNext = false;
+  private attemptBusy = false;
+  private hiddenAt: number | null = null;
+  private pauseTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Set once the phone sent its Config: it is streaming. */
   readonly config = signal<ConfigPayload | null>(null);
@@ -46,6 +59,10 @@ export class MirrorSession {
   readonly audioAvailable = signal(false);
   readonly rendererKind = signal<RendererKind | ''>('');
   readonly supported = videoSupported();
+  /** The phone answered Busy: it is mirroring to another screen. */
+  readonly busy = signal(false);
+  /** Another tab of this browser owns the connection (this one stays quiet). */
+  readonly otherTab = signal(false);
 
   readonly streaming = computed(() => this.config() !== null && this.socket.state() === 'open');
   readonly status = computed(() =>
@@ -54,29 +71,126 @@ export class MirrorSession {
       failures: this.socket.failures(),
       configured: this.config() !== null,
       supported: this.supported,
+      busy: this.busy(),
+      otherTab: this.otherTab(),
     }),
   );
 
+  /** Joins the per-browser tab election; connects once this tab owns the connection (immediately when alone). */
   start(): void {
     this.socket.onOpen = () => this.handleOpen();
     this.socket.onClose = () => this.handleClose();
     this.socket.onPacket = (packet) => this.handlePacket(packet);
-    this.socket.connect(this.url());
+    this.running = true;
+    this.paused = false;
+    this.document.addEventListener('visibilitychange', this.onVisibility);
+    this.document.defaultView?.addEventListener('pagehide', this.onPageHide);
+    this.lock?.release();
+    this.lock = new TabLock(this.tabChannel, (state) => this.onLock(state), { canClaim: () => this.visible() });
+    this.lock.acquire();
   }
 
   /** Reconnect with the current settings (e.g. after the manual address changed). */
   restart(): void {
     this.handleClose();
-    this.socket.connect(this.url());
+    this.resetBusy();
+    if (this.lock?.state() === 'owner') this.socket.connect(this.url());
   }
 
   stop(): void {
+    this.running = false;
+    clearTimeout(this.pauseTimer);
+    this.document.removeEventListener('visibilitychange', this.onVisibility);
+    this.document.defaultView?.removeEventListener('pagehide', this.onPageHide);
+    this.lock?.release();
+    this.lock = null;
     this.socket.disconnect();
     this.handleClose();
+    this.resetBusy();
+    this.otherTab.set(false);
+  }
+
+  /**
+   * "اعرض هنا": show the phone in this window. If another tab of this browser owns the connection it yields; if the
+   * phone is busy with another receiver the next Hello carries the takeover flag so the phone switches to us.
+   */
+  takeOver(): void {
+    if (!this.running) return;
+    this.takeoverNext = true; // spent by the next Hello (also covers a phone that is busy with another browser)
+    if (this.otherTab()) {
+      this.lock?.takeOver();
+      return;
+    }
+    this.resetBusy();
+    this.socket.wake();
   }
 
   retryNow(): void {
     this.socket.wake();
+  }
+
+  // ---- tab ownership and visibility ----
+
+  private visible(): boolean {
+    return this.document.visibilityState !== 'hidden';
+  }
+
+  private onLock(state: LockState): void {
+    if (!this.running) return;
+    if (state === 'owner') {
+      this.otherTab.set(false);
+      if (!this.paused) this.socket.connect(this.url());
+    } else if (state === 'other') {
+      this.otherTab.set(true);
+      this.socket.disconnect();
+      this.handleClose();
+      this.resetBusy();
+    }
+  }
+
+  private readonly onVisibility = (): void => {
+    if (!this.running) return;
+    if (!this.visible()) {
+      this.hiddenAt = performance.now();
+      clearTimeout(this.pauseTimer);
+      this.pauseTimer = setTimeout(() => this.pause(), HIDDEN_PAUSE_MS);
+      return;
+    }
+    clearTimeout(this.pauseTimer);
+    const away = this.hiddenAt === null ? 0 : performance.now() - this.hiddenAt;
+    this.hiddenAt = null;
+    if (this.paused || away >= HIDDEN_PAUSE_MS) {
+      // Timers were throttled while hidden: do not trust the old link, reconnect from scratch.
+      this.pause();
+      this.resume();
+    } else if (this.silence.isStale(performance.now())) {
+      this.silence.stop();
+      this.socket.drop();
+    }
+  };
+
+  private readonly onPageHide = (): void => {
+    this.lock?.release(); // let another tab take over at once instead of waiting for the heartbeat to lapse
+  };
+
+  /** Hidden for a while: free the phone and the lock. */
+  private pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    this.lock?.release();
+    this.socket.disconnect();
+    this.handleClose();
+    this.resetBusy();
+  }
+
+  private resume(): void {
+    this.paused = false;
+    this.lock?.acquire();
+  }
+
+  private resetBusy(): void {
+    this.busy.set(false);
+    this.attemptBusy = false;
   }
 
   // ---- input ----
@@ -126,8 +240,11 @@ export class MirrorSession {
         densityDpi: Math.round(96 * dpr),
         codecs: [Codecs.Avc], // browsers decode H.264 everywhere; HEVC support is patchy
         wantsAudio: this.settings.audio(),
+        takeover: this.takeoverNext,
       }),
     );
+    this.takeoverNext = false; // a takeover request is spent once the Hello carrying it went out
+    this.attemptBusy = false;
     this.bytes = 0;
     this.ticks = 0;
     this.rttMs = -1;
@@ -137,6 +254,9 @@ export class MirrorSession {
   }
 
   private handleClose(): void {
+    // A refused attempt keeps the busy screen up between slow retries; any other end of an attempt clears it.
+    if (!this.attemptBusy) this.busy.set(false);
+    this.attemptBusy = false;
     this.silence.stop();
     clearInterval(this.timer);
     this.timer = undefined;
@@ -170,6 +290,11 @@ export class MirrorSession {
       case PacketType.Pong:
         this.rttMs = Math.max(0, Math.round((this.nowUs() - packet.ptsUs) / 1000));
         break;
+      case PacketType.Busy:
+        this.attemptBusy = true;
+        this.busy.set(true);
+        this.socket.retryAfter(BUSY_RETRY_MS);
+        break;
       case PacketType.AppList:
         this.apps.set(resolveApps(decodeAppList(packet.payload)));
         break;
@@ -184,6 +309,7 @@ export class MirrorSession {
       this.socket.drop(); // reconnect instead of waiting minutes for the OS to notice
       return;
     }
+    if (this.busy() && !this.attemptBusy) this.busy.set(false); // admitted after all: the phone waits for consent, it is not busy
     if (this.ticks++ % PING_EVERY_TICKS === 0) this.socket.send(PacketType.Ping, 0, this.nowUs());
     const render = this.video.stats;
     this.stats.set(
